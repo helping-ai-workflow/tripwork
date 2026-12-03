@@ -1,7 +1,7 @@
 """Airports: which side of security a shop is on (#33) and when to be at the airport
 for a flight (#23). Both read the itinerary's rows in order; messages carry dates, row
 ordinals and POI ids only (day_chain's rule: free text never picks a route)."""
-from scripts.transfer import minutes
+from scripts.transfer import forward, minutes
 
 # #23 (user's pick, 2026-11-18): with no published advice, be at the airport this long
 # before check-in closes.
@@ -97,10 +97,11 @@ def check_in_failures(itinerary, legs=None):
             if need is None or k < 0 or rows[k].get("slot") != "move":
                 continue
             arrive = _arrive(rows[k], legs)
+            need = forward(arrive, need)            # #41: a flight after midnight
             if arrive is not None and arrive > need:
                 out.append(f"check-in missed: {d.get('date')} row {j} flight -- the move before it "
-                           f"reaches the airport at {arrive // 60:02d}:{arrive % 60:02d}, "
-                           f"later than {need // 60:02d}:{need % 60:02d}")
+                           f"reaches the airport at {arrive // 60 % 24:02d}:{arrive % 60:02d}, "
+                           f"later than {need // 60 % 24:02d}:{need % 60:02d}")
     return out
 
 

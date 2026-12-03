@@ -22,6 +22,21 @@ def minutes(hhmm):
 TRANSFER_WAIT_WARN_MINS = 15
 
 
+# #41: a clock time this far before the one it follows is the next day's, not the same
+# evening's -- 00:08 after 23:58 + 10 min; 23:40 after 23:58 is a real squeeze
+MIDNIGHT_SLACK = 12 * 60
+
+
+def forward(ref, t):
+    """t (minutes after midnight) moved past midnight while it reads more than 12 hours
+    before ref, which may itself run past 24:00 (23:58 + 10 min = 1448)."""
+    if ref is None or t is None:
+        return t
+    while t < ref - MIDNIGHT_SLACK:
+        t += 24 * 60
+    return t
+
+
 def _end(row):
     t, m = minutes(row.get("time")), row.get("mins")
     if t is None or not isinstance(m, (int, float)) or isinstance(m, bool):
@@ -34,7 +49,8 @@ def wait_mins(rows, j):
     None when a time or duration is missing."""
     if not (0 < j < len(rows) - 1):
         return None
-    end, nxt = _end(rows[j - 1]), minutes(rows[j + 1].get("time"))
+    end = _end(rows[j - 1])
+    nxt = forward(end, minutes(rows[j + 1].get("time")))
     return None if end is None or nxt is None else nxt - end
 
 
@@ -50,7 +66,8 @@ def bare_joins(itinerary):
                 continue
             if "flight" in (a.get("mode"), b.get("mode")):
                 continue
-            end, nxt = _end(a), minutes(b.get("time"))
+            end = _end(a)
+            nxt = forward(end, minutes(b.get("time")))
             gap = None if end is None or nxt is None else nxt - end
             out.append((str(d.get("date")), b.get("time") or "", gap))
     return out
