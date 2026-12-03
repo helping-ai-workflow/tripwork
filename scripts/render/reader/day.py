@@ -9,7 +9,7 @@ from scripts.render.reader import month_calendar
 from scripts.render.reader.assets import MODE_ICON, SLOT_ICON, icon
 from scripts.render.reader.home import _name, navb
 from scripts.render.reader.maps import DATA_IMAGE, day_points, image_class, map_card, target
-from scripts.transfer import machine_line, move_facts, wait_mins
+from scripts.transfer import forward, machine_line, move_facts, wait_mins
 from scripts.render.reader.text import dur, esc, hhmm, lang_label, minutes, move_summary, number
 
 MODE_LABEL = {"walk": "步行", "rail": "電車", "bus": "巴士", "taxi": "計程車", "drive": "開車",
@@ -347,7 +347,7 @@ def chain(ctx, i, day):
     ends = {p["key"]: p for _, p in day_points(ctx, i, day)}
     head_id = target(i, "home-start" if "home-start" in ends and "start" not in ends else "start")
     out = [f'<span class="tx" id="{target(i, "all")}"></span>', cancel_banner(ctx, i), _anchor(head, head_id)]
-    prev_leave, travel, placed = None, 0, set()
+    prev_leave, travel, placed, last = None, 0, set(), None
     for j, r in enumerate(rows):
         if _is_move(r):
             out.append(leg(r, legs, ctx))
@@ -357,7 +357,9 @@ def chain(ctx, i, day):
             out.append(transfer(rows, j))
             continue
         p = ctx.poi_map.get(r.get("poi_id"))
-        start = minutes(r.get("time"))
+        # #41: past midnight the clock starts again; read it on from the last time
+        start = forward(prev_leave + travel if prev_leave is not None else last, minutes(r.get("time")))
+        last = start if start is not None else last
         if prev_leave is not None and start is not None:
             gap = start - (prev_leave + travel)
             if gap >= GAP_MINS:
