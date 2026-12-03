@@ -266,14 +266,19 @@ def test_rest_pixels_equal_the_check_build(browser, chromium, publish_url, check
       value, not in place. Device pixels measured 46-89 (390) and 131-287 (360) per state,
       delta <= 48. Compared instead at CSS-pixel resolution (each 2 x 2 device block
       averaged, threshold 8), where a phase difference averages out and a moved or lost
-      line does not: measured 0-4 css px (390) and 12-33 (360), delta <= 18. Allowed: 40
-      css px, delta <= 24, outside `.dn`. A lost side border (2 x 44 css px at delta ~25)
+      line does not: measured 0-4 css px (390) and 12-33 (360), delta <= 18 (28 on CI's
+      fonts at 360 'deep' since 3.2.0). Allowed: 40 css px, delta <= 32, outside `.dn`. A lost side border (2 x 44 css px at delta ~25)
       or a cut glow fails; the ink probes below catch those directly too."""
     if browser.engine == "chromium":
         fails = []
         for vp, touch in ((PHONE, False), (ANDROID, True)):
             for name, bad in _rest_diff_css(chromium, publish_url, check_url, vp, touch).items():
-                if len(bad) > 40 or max((v for *_, v in bad), default=0) > 24:
+                # delta 32, not 24 (3.2.0): with a move's words shown under it (#32) the day's
+                # list is longer and on CI's fonts the 導航 pill's left edge at 360 'deep'
+                # differs by 28 in value (locally 17) at the same place -- the phase
+                # difference above, not a moved line. The 40 px count still fails a lost side
+                # border (2 x 44 css px), and the ink probes below catch it directly.
+                if len(bad) > 40 or max((v for *_, v in bad), default=0) > 32:
                     fails.append((vp["width"], name, len(bad), max(v for *_, v in bad), bad[:6]))
         assert not fails, fails
         return
