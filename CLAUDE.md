@@ -262,6 +262,12 @@ manifest == CHANGELOG top), `tests/test_version_bump_manifest_lists_all.py`
 (no stray undeclared file carries the version). The version-less `.opencode/`
 and `.pi/` descriptors are not bumped.
 
+**Tags are created by CI.** `.github/workflows/auto-tag.yml` runs on every push to
+`main`: if `v<plugin.json version>` does not exist yet and the CHANGELOG's first `## `
+heading names that version, it pushes an annotated tag on the pushed (merge) commit.
+Do not tag by hand; after a release merge, check `git ls-remote origin refs/tags/vX.Y.Z`.
+A red auto-tag run means the version and the CHANGELOG disagree on `main`.
+
 Touching any manifest, hook, or alt-platform descriptor must pass the
 cross-platform gates (`test_version_consistency`, `test_bump_version`,
 `test_alt_platform_descriptors`, `test_run_hook_invariants`,
