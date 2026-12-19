@@ -95,3 +95,33 @@ def test_every_package_under_scripts_is_shipped():
 def test_the_urllib_guard_stops_a_network_request():
     with pytest.raises(AssertionError, match="unmocked network request"):
         urllib.request.urlopen("https://example.invalid/", timeout=1)
+
+
+CONSTRAINTS = ROOT / ".github" / "constraints-browser.txt"
+
+
+def test_the_browser_suite_installs_a_pinned_playwright():
+    """A new Playwright brings new browser builds, which can move the pixel guards: CI
+    installs the one named in constraints-browser.txt, with ==."""
+    steps = _workflow("browser.yml")["jobs"]["interaction"]["steps"]
+    installs = [s["run"] for s in steps if "pip install" in str(s.get("run", ""))]
+    assert installs and all("-c .github/constraints-browser.txt" in r for r in installs), installs
+    pins = [ln.split("==") for ln in CONSTRAINTS.read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.startswith("#")]
+    assert ["playwright"] in [p[:1] for p in pins] and all(len(p) == 2 and p[1] for p in pins), pins
+
+
+def test_the_pixel_comparisons_pin_the_body_font():
+    """_rest and _glow compare the publish build with the check build pixel for pixel; with
+    system-ui left to the machine the same code measured 17 here and 28 on CI. Both must
+    open their page with pin_font=True (read from the shipped test module's syntax tree)."""
+    import ast
+    tree = ast.parse((ROOT / "tests_browser" / "test_reader_publish.py").read_text(encoding="utf-8"))
+    fns = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef)}
+    for name in ("_rest", "_glow"):
+        calls = [c for c in ast.walk(fns[name]) if isinstance(c, ast.Call)
+                 and getattr(c.func, "id", None) == "_new"]
+        assert calls, name
+        for c in calls:
+            kw = {k.arg: k.value for k in c.keywords}
+            assert isinstance(kw.get("pin_font"), ast.Constant) and kw["pin_font"].value is True, name

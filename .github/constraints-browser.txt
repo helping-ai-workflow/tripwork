@@ -1,0 +1,7 @@
+# The Playwright the browser suite runs on CI (browser.yml installs with -c this file).
+# A new Playwright brings new Chromium / WebKit builds, which can move the pixel guards'
+# measurements (tests_browser/test_reader_publish.py); pinning it here makes such a move
+# a reviewed one-line change instead of a red run on an unrelated PR. pyproject's
+# `browser` extra stays a floor (>=1.45) for local installs.
+# 1.65.3: the last version CI ran green before this pin (run 47303925861).
+playwright==1.65.3
