@@ -246,7 +246,7 @@ def _flight_arrive_failures(legs):
 def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
              calendar=None, advisory=None, must_do=None,
              legs=None, routing=None, cost=None, trip_brief=None, seasonal=None,
-             reservations=None):
+             reservations=None, transit=None):
     """Return a gate-report dict: {status, checks, failures}.
 
     Args:
@@ -257,6 +257,8 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
         must_do:    optional list of POI ids that MUST be scheduled.
         reservations: optional reservations.yaml dict; when given, every entry must match
                     one row (scripts/reservation.py::match) and its details are text-checked.
+        transit:    optional transit.yaml dict; long scheduled walks and rush-hour moves
+                    with an elder or child become warnings (scripts/transit.py::comfort_warnings).
     """
     # P4: fold each stop's chosen lodging into the POI pool so a `day.lodging` /
     # lodging-row id referencing a hotel resolves natively (verified-pois win each
@@ -500,7 +502,9 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
     if notices:
         report["notices"] = notices
     # warnings never change the status either, but say something is likely wrong (#37)
-    warnings = transfer_warnings(itinerary) + detour_warnings(itinerary)
+    from scripts.transit import comfort_warnings
+    warnings = (transfer_warnings(itinerary) + detour_warnings(itinerary)
+                + comfort_warnings(itinerary, transit, trip_brief, by_id))
     if warnings:
         report["warnings"] = warnings
     return report
@@ -607,6 +611,7 @@ def main(argv):
         cost = opt("cost.yaml")
         seasonal = opt("seasonal.yaml")
         reservations = opt("reservations.yaml")
+        transit = opt("transit.yaml")
     except (FileNotFoundError, KeyError, TypeError, yaml.YAMLError,
             _MalformedOptionalArtifact) as exc:
         print(f"missing/invalid required or optional artifact: {exc!r}",
@@ -626,6 +631,7 @@ def main(argv):
         trip_brief=brief,
         seasonal=seasonal,
         reservations=reservations,
+        transit=transit,
     )
     w.mkdir(parents=True, exist_ok=True)
     report_path(w, "gate-report.yaml").write_text(
