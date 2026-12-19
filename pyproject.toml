@@ -14,7 +14,7 @@ browser = ["playwright>=1.45"]
 # Without this, setuptools flat-layout auto-discovery errors on the sibling
 # data dirs (skills/ schemas/ tests/) as "multiple top-level packages".
 [tool.setuptools]
-packages = ["scripts", "scripts.render", "scripts.render.reader"]
+packages = ["scripts", "scripts.render", "scripts.render.publish", "scripts.render.reader"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

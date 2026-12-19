@@ -9,9 +9,23 @@ name: ci
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      pytest_args:
+        # Re-run part of the suite by hand, e.g. `-k version`; empty runs all of it.
+        description: Extra pytest arguments (empty runs the full suite)
+        required: false
+        default: ''
+
+# A new push to a PR cancels the run still going for the old one: only the latest
+# commit's result can be merged, so the old run was paid for and thrown away.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    # The suite takes 3-5 minutes; a hang is cut off instead of billing the full 6 hours.
+    timeout-minutes: 15
     # Pinned, not ubuntu-latest: the label moved to Ubuntu 26.04 in October 2026; move
     # this on purpose, together with browser.yml.
     runs-on: ubuntu-24.04
@@ -20,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Install
         run: pip install -e ".[dev]"
       - name: Cross-platform manifest drift check
@@ -31,4 +47,8 @@ jobs:
       - name: Run full test suite
         # Hermetic: geocode mocked. Covers schema, gates, e2e fixtures, README
         # freshness, version consistency, and the cross-platform manifest gates.
-        run: python -m pytest -q
+        # Passed through the environment, not spliced into the script: a dispatch input
+        # is text, never shell. Unquoted on purpose so `-k a -x` splits into arguments.
+        env:
+          PYTEST_ARGS: ${{ inputs.pytest_args }}
+        run: python -m pytest -q $PYTEST_ARGS
