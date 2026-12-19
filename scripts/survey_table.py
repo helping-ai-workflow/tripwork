@@ -29,7 +29,7 @@ from scripts.verify import official_source_url, site_key
 # call): every category the corpus and the consumer workspace carry is listed, and
 # tests/test_survey_table.py fails when a new one appears unlisted. Unlisted -> 其他.
 _EAT = ("restaurant", "food", "cafe", "cafe_restaurant", "view_restaurant", "dessert", "breakfast",
-        "drink", "bakery", "bbq", "chicken", "seafood")
+        "drink", "bakery", "bbq", "chicken", "seafood", "cha-chaan-teng", "dim-sum", "roast-meat")
 _STAY = ("lodging", "hotel", "minsu", "resort", "villa_whole_house", "farm_stay")
 _OTHER = ("sight", "trail", "attraction_trail", "onsen", "hotspring", "hot_spring", "beach",
           "fishing_village", "grassland", "cycling", "oldstreet", "museum", "nature", "market",
@@ -37,7 +37,7 @@ _OTHER = ("sight", "trail", "attraction_trail", "onsen", "hotspring", "hot_sprin
           "activity", "theme_park", "observation", "tower", "historic-walk", "mural-street",
           "shopping", "shopping-street", "shop", "department-store", "cosmetics-shop", "visit",
           "must_do", "alternative", "service_area", "parking", "transport", "logistics",
-          "pharmacy", "supermarket")
+          "pharmacy", "supermarket", "event", "ferry", "night-view", "ski", "transport-experience")
 CATEGORY_GROUP = {**{c: "吃的" for c in _EAT}, **{c: "住的" for c in _STAY}, **{c: "其他" for c in _OTHER}}
 # not a place to visit, though grouped 其他: kept out of the 景點 preset
 _ERRANDS = ("service_area", "parking", "transport", "logistics", "pharmacy", "supermarket")

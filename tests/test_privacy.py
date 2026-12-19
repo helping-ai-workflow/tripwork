@@ -190,11 +190,13 @@ def leaks(terms, files):
 
 def test_the_check_finds_a_planted_leak(tmp_path):
     """The guard can fail: a slug, a stayed-at hotel, a home endpoint and a future date
-    planted in a file are each reported; a past trip's date is not."""
-    t = tmp_path / "trips" / "2027-01-somewhere"
+    planted in a file are each reported; a past trip's date is not. The planted trip is in
+    2099: a date here that falls on a real trip ahead makes the guard below report this
+    file (2026-12: the first one, in 2027, did)."""
+    t = tmp_path / "trips" / "2099-03-somewhere"
     t.mkdir(parents=True)
     (t / "trip-brief.yaml").write_text(yaml.safe_dump(
-        {"slug": t.name, "dates": {"start": "2027-01-10", "end": "2027-01-11"},
+        {"slug": t.name, "dates": {"start": "2099-03-10", "end": "2099-03-11"},
          "members": [{"name": "成員1"}, {"name": "某甲（駕駛）"}], "base": {"name": "某某溫泉旅館"},
          "preferences": {"origin": "某市某區某路1號"},
          "home_origin_point": {"name": "某某超商", "lat": 23.45678, "lng": 120.78912, "geocode_source": "nominatim"}},
@@ -209,17 +211,17 @@ def test_the_check_finds_a_planted_leak(tmp_path):
     old.mkdir()
     (old / "trip-brief.yaml").write_text(yaml.safe_dump({"slug": old.name, "dates": {"start": "2020-01-05", "end": "2020-01-06"}}), encoding="utf-8")
     terms = workspace_terms(tmp_path / "trips", today=datetime.date(2026, 10, 3))
-    files = [("a.md", "trip 2027-01-somewhere stays at 某某溫泉旅館 from 某市某區某路1號 on 2027-01-11"),
+    files = [("a.md", "trip 2099-03-somewhere stays at 某某溫泉旅館 from 某市某區某路1號 on 2099-03-11"),
              ("c.py", "geocode = {'lat': 23.457, 'lng': 120.789}  # 某某超商"),
              ("b.md", "沒住的旅館 2020-01-05 成員1")]
     found = {t for _f, t, _w in leaks(terms, files)}
-    assert {"2027-01-somewhere", "某某溫泉旅館", "某市某區某路1號", "2027-01-11",
+    assert {"2099-03-somewhere", "某某溫泉旅館", "某市某區某路1號", "2099-03-11",
             "某某超商", "23.457", "120.789"} <= found
     assert "某甲（駕駛）" in terms                                   # a member's own name is a term too
     assert not {"沒住的旅館", "2020-01-05", "成員1"} & found       # unchosen hotels, past dates, placeholders
     assert "札幌市中央区" not in terms                               # a ward is not a home
-    today_trip = workspace_terms(tmp_path / "trips", today=datetime.date(2027, 1, 11))
-    assert "2027-01-11" not in today_trip                         # the trip ends today: over
+    today_trip = workspace_terms(tmp_path / "trips", today=datetime.date(2099, 3, 11))
+    assert "2099-03-11" not in today_trip                         # the trip ends today: over
 
 
 @pytest.mark.skipif(not TRIPS.is_dir(), reason="no consumer workspace here (set TRIPWORK_WORKSPACE)")
