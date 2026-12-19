@@ -73,13 +73,13 @@ here. The accommodation/calendar/must_do checks run only when their input is pre
 
 ## Output
 
-Write `work/<slug>/gate-report.yaml` (schema: `schemas/gate-report.schema.json`). If `status: fail`, list each failure and return to the responsible upstream stage via `tripwork:tripwork-orchestrator`. Only `status: pass` permits `tripwork-export-artifact`. `notices` (for example a stop with no `address_local`, so no 給司機看 sheet) never change the status: tell the user, do not route them.
+Write `work/<slug>/gate-report.yaml` (schema: `schemas/gate-report.schema.json`). If `status: fail`, list each failure and return to the responsible upstream stage via `tripwork:tripwork-orchestrator`. Only `status: pass` permits `tripwork-export-artifact`. `notices` (for example a stop with no `address_local`, so no 給司機看 sheet) never change the status: tell the user, do not route them. `warnings` never change it either but say something is likely wrong — a long bare transfer wait, a detour, and (when `transit.yaml` is present, `scripts/transit.py::comfort_warnings`) a scheduled walk over `routing.max_walk_mins` or a rail / bus move in a peak window while a member's notes name an elder or child: tell the user and offer the fix the line names.
 
 ## Stage Contract
 
 | Field | Value |
 |---|---|
-| Input | `trips/<slug>/data/itinerary.yaml` + `trips/<slug>/data/verified-pois.yaml` + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/calendar.yaml` + `trips/<slug>/data/advisory.yaml` + `trips/<slug>/data/legs.yaml` + `trips/<slug>/data/routing.yaml` + `trips/<slug>/data/cost.yaml` + `trips/<slug>/data/seasonal.yaml` + `trips/<slug>/data/trip-brief.yaml` (must_do) + `trips/<slug>/data/reservations.yaml` (optional; every entry must match one row). |
+| Input | `trips/<slug>/data/itinerary.yaml` + `trips/<slug>/data/verified-pois.yaml` + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/calendar.yaml` + `trips/<slug>/data/advisory.yaml` + `trips/<slug>/data/legs.yaml` + `trips/<slug>/data/routing.yaml` + `trips/<slug>/data/cost.yaml` + `trips/<slug>/data/seasonal.yaml` + `trips/<slug>/data/trip-brief.yaml` (must_do) + `trips/<slug>/data/reservations.yaml` (optional; every entry must match one row) + `trips/<slug>/data/transit.yaml` (optional; warnings only). |
 | Output | `work/<slug>/gate-report.yaml` (`status` pass/fail + failures). |
 | Stop condition | `status: fail` → return to the responsible upstream stage. |
 | Next stage | `tripwork:tripwork-orchestrator` (which routes to `tripwork-export-artifact` only on pass). |

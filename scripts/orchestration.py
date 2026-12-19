@@ -165,7 +165,7 @@ _DEPS = {
 GATE_INPUTS = ("itinerary.yaml", "verified-pois.yaml", "trip-brief.yaml",
                "accommodations.yaml", "calendar.yaml", "advisory.yaml",
                "legs.yaml", "routing.yaml", "cost.yaml", "seasonal.yaml",
-               "reservations.yaml")
+               "reservations.yaml", "transit.yaml")
 # v1.0: export_gate also opens trip-brief.yaml -- the deliverable names come from
 # its short_name -- so a renamed trip makes the export report stale too.
 EXPORT_GATE_INPUTS = ("itinerary.yaml", "verified-pois.yaml", "accommodations.yaml",
