@@ -26,3 +26,20 @@ def _no_nominatim(monkeypatch):
             raise AssertionError(f"unmocked Nominatim request in a test: {kw.get('params')}")
         return real(url, *a, **kw)
     monkeypatch.setattr(requests, "get", guarded)
+
+
+@pytest.fixture(autouse=True)
+def _no_urlopen(monkeypatch):
+    """The same guard for urllib: scripts/forecast.py and scripts/publish.py fetch with
+    urllib.request.urlopen, which the requests guard above never sees. A test that needs
+    their answer mocks the module's own fetch function (forecast._get_json,
+    publish._fetch); one that reaches the network unmocked fails here, naming the URL."""
+    import urllib.request
+    real = urllib.request.urlopen
+
+    def guarded(url, *a, **kw):
+        target = str(getattr(url, "full_url", url))
+        if target.startswith(("http://", "https://")):
+            raise AssertionError(f"unmocked network request in a test: {target}")
+        return real(url, *a, **kw)
+    monkeypatch.setattr(urllib.request, "urlopen", guarded)

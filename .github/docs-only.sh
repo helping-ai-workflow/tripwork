@@ -20,7 +20,9 @@ set -euo pipefail
 
 docs_only=false
 if [ "${EVENT_NAME:-}" = pull_request ]; then
-  files=${CHANGED_FILES-$(git diff --name-only HEAD^1 HEAD)}
+  # --no-renames: moving scripts/x.py to docs/x.py lists both paths, so the move is not
+  # mistaken for a docs-only change (with rename detection only docs/x.py was listed).
+  files=${CHANGED_FILES-$(git diff --no-renames --name-only HEAD^1 HEAD)}
   echo "changed files:"
   echo "$files"
   if [ -n "$files" ] && ! grep -vqE '^(README\.md|CLAUDE\.md|CHANGELOG\.md|docs/.+)$' <<<"$files"; then
