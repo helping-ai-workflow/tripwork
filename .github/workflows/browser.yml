@@ -55,7 +55,8 @@ jobs:
           node-version: '20'
       - name: Install
         if: steps.scope.outputs.docs_only != 'true'
-        run: pip install -e ".[dev,browser]"
+        # Playwright is pinned for CI in .github/constraints-browser.txt
+        run: pip install -c .github/constraints-browser.txt -e ".[dev,browser]"
       - name: Playwright version
         if: steps.scope.outputs.docs_only != 'true'
         id: pw

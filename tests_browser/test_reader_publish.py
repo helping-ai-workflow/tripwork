@@ -53,14 +53,30 @@ def _fold(pg, day):
     return pg.evaluate(f"document.querySelector('section[data-pg={day}] .pcal .mini').offsetHeight")
 
 
-def _new(browser, viewport, url, dpr=2, touch=False, errors=None):
+# The body font the pixel comparisons pin. --f-body starts with system-ui, which each machine
+# resolves itself (Inter in one sandbox, DejaVu Sans on CI's ubuntu-24.04): the font sets
+# how tall the day's list is, so where 'deep' comes to rest, so the sub-pixel phase the two
+# builds' antialiased edges are drawn at. On system-ui the 360 'deep' state measured max 17
+# in one place and 28 on CI with the same code (2026-11-19, 8 red runs). Both fonts here
+# come with Playwright's install-deps (fonts-dejavu-core, fonts-wqy-zenhei). The reader's
+# own font stack is unchanged; only these comparisons pin it.
+PINNED_FONT = '"DejaVu Sans","WenQuanYi Zen Hei",sans-serif'
+_PIN_FONT_JS = ("new MutationObserver((m,o)=>{if(!document.head)return;const s=document.createElement('style');"
+                f"s.textContent=':root{{--f-body:{PINNED_FONT} !important}}';"
+                "document.head.appendChild(s);o.disconnect()}).observe(document,{childList:true,subtree:true})")
+
+
+def _new(browser, viewport, url, dpr=2, touch=False, errors=None, pin_font=False):
     """A fresh context and page at url. With `errors` (a list), page errors are collected
     into it from before the page loads: PUBLISH_JS restructures the DOM at load, and a
-    listener attached after goto would miss whatever that throws."""
+    listener attached after goto would miss whatever that throws. With `pin_font`, the body
+    font is PINNED_FONT from before the first layout (PUBLISH_JS measures at load)."""
     kw = dict(viewport=viewport, device_scale_factor=dpr)
     if touch:
         kw.update(has_touch=True, is_mobile=True)
     ctx = browser.new_context(**kw)
+    if pin_font:
+        ctx.add_init_script(_PIN_FONT_JS)
     pg = ctx.new_page()
     if errors is not None:
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -172,7 +188,7 @@ STATES = (("open", False, "0"), ("folded", False, "F"), ("map open", True, "0"),
 
 
 def _rest(b, url, scroller, mp, top, dpr, vp=PHONE, touch=False):
-    ctx, pg = _new(b, vp, url, dpr, touch=touch)
+    ctx, pg = _new(b, vp, url, dpr, touch=touch, pin_font=True)
     _go(pg, "pg-d2")
     if mp:
         pg.click("section[data-pg=d2] .mapc summary")
@@ -266,18 +282,20 @@ def test_rest_pixels_equal_the_check_build(browser, chromium, publish_url, check
       value, not in place. Device pixels measured 46-89 (390) and 131-287 (360) per state,
       delta <= 48. Compared instead at CSS-pixel resolution (each 2 x 2 device block
       averaged, threshold 8), where a phase difference averages out and a moved or lost
-      line does not: measured 0-4 css px (390) and 12-33 (360), delta <= 18 (28 on CI's
-      fonts at 360 'deep' since 3.2.0). Allowed: 40 css px, delta <= 32, outside `.dn`. A lost side border (2 x 44 css px at delta ~25)
+      line does not. Measured with PINNED_FONT (2026-12-19, the same in a sandbox and on
+      CI): 0-5 css px (390, delta <= 18) and 6-27 (360, delta <= 18; 28 at 360 'deep',
+      the 導航 pill's left edge). Allowed: 40 css px, delta <= 32, outside `.dn`. A lost side border (2 x 44 css px at delta ~25)
       or a cut glow fails; the ink probes below catch those directly too."""
     if browser.engine == "chromium":
         fails = []
         for vp, touch in ((PHONE, False), (ANDROID, True)):
             for name, bad in _rest_diff_css(chromium, publish_url, check_url, vp, touch).items():
                 # delta 32, not 24 (3.2.0): with a move's words shown under it (#32) the day's
-                # list is longer and on CI's fonts the 導航 pill's left edge at 360 'deep'
-                # differs by 28 in value (locally 17) at the same place -- the phase
-                # difference above, not a moved line. The 40 px count still fails a lost side
-                # border (2 x 44 css px), and the ink probes below catch it directly.
+                # list is longer and the 導航 pill's left edge at 360 'deep' differs by 28 in
+                # value at the same place -- the phase difference above, not a moved line.
+                # Before PINNED_FONT this read 17 on one machine and 28 on another. A lost
+                # side outline (.pmap's shadow) still fails both engines (injected
+                # 2026-12-19), and the ink probes below catch it directly.
                 if len(bad) > 40 or max((v for *_, v in bad), default=0) > 32:
                     fails.append((vp["width"], name, len(bad), max(v for *_, v in bad), bad[:6]))
         assert not fails, fails
@@ -354,7 +372,7 @@ def test_cap_corners_keep_the_check_builds_ink(browser, chromium, publish_url, c
 
 
 def _glow(b, url, scroller, folded):
-    ctx, pg = _new(b, PHONE, url, 2)
+    ctx, pg = _new(b, PHONE, url, 2, pin_font=True)
     _go(pg, "pg-d2")
     if folded:
         pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop=document.querySelector('section[data-pg=d2] .pcal .mini').offsetHeight}})(document.querySelector('{scroller}'))")
