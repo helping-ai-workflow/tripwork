@@ -43,7 +43,13 @@ from scripts.render.html_page import render_html_page
 from scripts.trip_inputs import TripInputError, trip_inputs  # noqa: F401  (re-exported)
 from scripts.render.publish.lock import lock_template, staticrypt_args, staticrypt_env, staticrypt_share_args
 
-WRANGLER = "wrangler@3"
+# Every tool run through npx is pinned to one exact release (DS-930 p.69: an outside tool
+# at a fixed version, reviewed before it is used): `npx --yes` fetches and runs whatever
+# the spec names, and "wrangler@3" was a different wrangler whenever 3.x moved. _npx
+# refuses a spec that is not name@X.Y.Z. A bump is a reviewed one-line change here (and
+# STATICRYPT in scripts/render/publish/lock.py).
+WRANGLER = "wrangler@3.114.17"
+_EXACT_PIN = re.compile(r"^(@[a-z0-9-]+/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+$")
 _CODE_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
 # every page staticrypt locks carries its config object; a plain reader never does
 _LOCKED = "staticryptConfig"
@@ -184,7 +190,13 @@ def _salt(code):
     return hashlib.sha256(f"tripwork-publish:{code}".encode()).hexdigest()[:32]
 
 
+def _pinned(spec):
+    if not _EXACT_PIN.match(str(spec)):
+        raise PublishError(f"{spec}: an npx tool must be pinned to an exact version (name@X.Y.Z)")
+
+
 def _npx(run, args, **kw):
+    _pinned(args[0])
     try:
         return run(["npx", "--yes", *args], check=True, capture_output=True, text=True, **kw)
     except FileNotFoundError:
@@ -265,6 +277,7 @@ def deploy(trip_dir, project, *, confirm=False, run=None, fetch=None):
         site.mkdir()
         for c in [code, *plan["frozen"]]:
             _site(_page(trip_dir, c), site)
+        _pinned(WRANGLER)            # before whoami, whose failure reads as "not logged in"
         try:
             _npx(run, [WRANGLER, "whoami"])
         except PublishError:

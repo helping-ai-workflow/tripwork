@@ -162,7 +162,7 @@ def test_deploy_uploads_this_trips_locked_page_and_nothing_else(tmp_path):
     res = P.deploy(a, "tripwork-demo", confirm=True, run=fake)
     assert fake.uploaded == [f"{P.publish_code(a)}/index.html"]
     wr = [c for c in fake.calls if "deploy" in c][0]
-    assert wr[:4] == ["npx", "--yes", "wrangler@3", "pages"] and wr[wr.index("--project-name") + 1] == "tripwork-demo"
+    assert wr[:4] == ["npx", "--yes", P.WRANGLER, "pages"] and wr[wr.index("--project-name") + 1] == "tripwork-demo"
     assert res["url"] == f"https://tripwork-demo.pages.dev/{P.publish_code(a)}/"
 
 
@@ -219,3 +219,19 @@ def test_cli_exit_codes(tmp_path, monkeypatch):
     monkeypatch.setenv("TRIPWORK_PUBLISH_PASSWORD", "pw")
     assert P.main(["build", str(tmp_path / "nope")]) == 2
     assert P.main(["deploy", str(t), "--project", "tripwork-demo"]) == 1      # no --confirm
+
+
+def test_every_npx_tool_runs_at_an_exact_version(tmp_path, monkeypatch):
+    """DS-930 p.69: an outside tool runs at a fixed, reviewed version. Every npx call the
+    shipped build and deploy make is name@X.Y.Z, and _npx refuses a floating spec."""
+    import re
+    a = _trip(tmp_path)
+    fake = Fake()
+    P.build(a, "pw", run=fake)
+    P.deploy(a, "tripwork-demo", confirm=True, run=fake)
+    tools = {c[2] for c in fake.calls if c[:2] == ["npx", "--yes"]}
+    assert {t.split("@")[0] for t in tools} >= {"staticrypt", "wrangler"}, tools
+    assert all(re.fullmatch(r"[a-z]+@\d+\.\d+\.\d+", t) for t in tools), tools
+    monkeypatch.setattr(P, "WRANGLER", "wrangler@3")
+    with pytest.raises(P.PublishError, match="exact version"):
+        P.deploy(a, "tripwork-demo", confirm=True, run=Fake())
