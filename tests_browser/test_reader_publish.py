@@ -22,6 +22,7 @@ import math
 
 import pytest
 from PIL import Image, ImageChops
+from waits import rest, until
 
 PHONE = {"width": 390, "height": 844}
 ANDROID = {"width": 360, "height": 780}
@@ -33,7 +34,7 @@ CUR = ("[document.querySelector('input[name=pg]:checked').id,"
 
 def _go(pg, pid):
     pg.evaluate(f"(r=>{{r.checked=true;r.dispatchEvent(new Event('change',{{bubbles:true}}))}})(document.getElementById('{pid}'))")
-    pg.wait_for_timeout(500)
+    rest(pg)
 
 
 def _cur(pg):
@@ -46,7 +47,7 @@ def _vs(day):
 
 def _scroll(pg, day, top):
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={top}}})({_vs(day)})")
-    pg.wait_for_timeout(700)
+    rest(pg, hold=400)
 
 
 def _fold(pg, day):
@@ -110,7 +111,7 @@ def _drag(pg, t, x0, y0, dx, dy, steps=15, ms=400):
         if ms:
             pg.wait_for_timeout(ms / steps)
     t("touchEnd")
-    pg.wait_for_timeout(800)
+    rest(pg)
 
 
 def _angled(pg, t, deg, dist, left=True, steps=15, ms=400, y0=600):
@@ -127,7 +128,7 @@ def _tap(pg, sel):
     xy = pg.evaluate(f"""(l=>{{const r=l.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})(
         [...document.querySelectorAll('{sel}')].find(l=>getComputedStyle(l).visibility=='visible'&&l.getBoundingClientRect().width>0))""")
     pg.mouse.click(*xy)
-    pg.wait_for_timeout(700)
+    rest(pg)
     return xy
 
 
@@ -192,7 +193,7 @@ def _rest(b, url, scroller, mp, top, dpr, vp=PHONE, touch=False):
     _go(pg, "pg-d2")
     if mp:
         pg.click("section[data-pg=d2] .mapc summary")
-        pg.wait_for_timeout(300)
+        rest(pg)
     t = "document.querySelector('section[data-pg=d2] .pcal .mini').offsetHeight" if top == "F" else top
     # "deep" means the list's end. WebKit clamps a scroller to scrollHeight - clientHeight in
     # whole pixels after rounding its fractional box (measured 3x: publish 792.34 -> 792,
@@ -206,7 +207,7 @@ def _rest(b, url, scroller, mp, top, dpr, vp=PHONE, touch=False):
                   "+parseFloat(getComputedStyle(L).paddingBottom);return Math.floor(end-r.height)})()")
         t = f"Math.min({t},{travel})"
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={t}}})(document.querySelector('{scroller}'))")
-    pg.wait_for_timeout(700)
+    rest(pg, hold=400)
     boxes = {k: _rect(pg, f"section[data-pg=d2] {k}") for k in (".dn", ".pcal", ".lfoot", ".lcap")}
     im = _png(pg)
     ctx.close()
@@ -339,7 +340,7 @@ def test_map_card_borders_keep_their_ink(browser, publish_url, check_url):
             _go(pg, "pg-d2")
             closed = _edge_ink(pg, 3)
             pg.click("section[data-pg=d2] .mapc summary")
-            pg.wait_for_timeout(300)
+            rest(pg)
             got[name] = (closed, _edge_ink(pg, 3))
             ctx.close()
         for (pa, ca), state in zip(zip(got["publish"], got["check"]), ("closed", "open")):
@@ -376,7 +377,7 @@ def _glow(b, url, scroller, folded):
     _go(pg, "pg-d2")
     if folded:
         pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop=document.querySelector('section[data-pg=d2] .pcal .mini').offsetHeight}})(document.querySelector('{scroller}'))")
-        pg.wait_for_timeout(700)
+        rest(pg, hold=400)
     s = _rect(pg, "section[data-pg=d2] .stamp.cur")
     ym = _rect(pg, "section[data-pg=d2] .ymrow")
     im = _png(pg)
@@ -413,7 +414,6 @@ def test_fold_settles_open_or_folded(browser, publish_url):
     assert fold > 40, fold
     for top, want in ((20, 0), (fold - 20, fold)):
         _scroll(pg, "d2", top)
-        pg.wait_for_timeout(300)
         got = pg.evaluate(f"{_vs('d2')}.scrollTop")
         assert abs(got - want) <= 1, (top, want, got)
     ctx.close()
@@ -425,11 +425,11 @@ def test_cap_stays_8px_under_the_map(browser, publish_url):
     ctx, pg = _new(browser, PHONE, publish_url)
     _go(pg, "pg-d2")
     pg.click("section[data-pg=d2] .mapc summary")
-    pg.wait_for_timeout(300)
+    rest(pg)
     bad = []
     for top in (0, 10, 25, 45, 60, 90, 150, 300):
         pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={top}}})({_vs('d2')})")
-        pg.wait_for_timeout(30)
+        pg.wait_for_timeout(30)                            # mid-gesture on purpose: the gap holds at every frame, settled or not
         gap = pg.evaluate("""(s=>s.querySelector('.lcap').getBoundingClientRect().top-s.querySelector('.pmap').getBoundingClientRect().bottom)(
             document.querySelector('section[data-pg=d2]'))""")
         if abs(gap - 8) > 0.5:
@@ -471,7 +471,7 @@ def test_steppers_and_home(browser, publish_url, two_month_url):
     at_start = pg.evaluate(f"""(()=>{{[...document.querySelectorAll('section[data-pg=d2] .dstep .sw:last-child label')]
         .find(l=>getComputedStyle(l).visibility=='visible'&&l.getBoundingClientRect().width>0).click();return {_vs('d3')}.scrollTop}})()""")
     assert at_start == dst
-    pg.wait_for_timeout(700)
+    rest(pg, hold=400)
     assert pg.evaluate(CUR) == ["pg-d3", "d3", 0]
     assert pg.evaluate(f"{_vs('d3')}.scrollTop") == dst
     ctx.close()
@@ -507,30 +507,28 @@ def test_full_screen_layers_cover_the_screen(browser, publish_url, driver_url):
     ctx, pg = _new(browser, PHONE, publish_url)
     _go(pg, "pg-d2")
     pg.click("section[data-pg=d2] .mapc summary")
-    pg.wait_for_timeout(300)
+    rest(pg)
     zid = pg.evaluate("document.querySelector('section[data-pg=d2] .zck').id")
     pg.evaluate(f"document.getElementById('{zid}').click()")
-    pg.wait_for_timeout(400)
-    assert _covers(pg, f"section[data-pg=d2] .mv:has(#{zid})", (vw // 2, vh - 40)) == full
+    cov = lambda sel, at: until(pg, lambda: _covers(pg, sel, at), lambda c: c == full)
+    assert cov(f"section[data-pg=d2] .mv:has(#{zid})", (vw // 2, vh - 40)) == full
     pg.evaluate(f"document.getElementById('{zid}').click()")
-    pg.wait_for_timeout(300)
+    rest(pg)
     # the open photo (day 2's 五稜郭公園): open its stop, then tap the photo -- since v2.2 its
     # layer is the page's own (.pzx), the figure stays in its card
     sid = pg.evaluate("document.querySelector('section[data-pg=d2] .pz').closest('.stop').id")
     pg.evaluate(f"location.hash='#{sid}'")
-    pg.wait_for_timeout(500)
+    rest(pg)
     pg.evaluate("document.querySelector('section[data-pg=d2] label.bpz').click()")
     pg.wait_for_selector(".pzx", state="attached")
-    pg.wait_for_timeout(400)
-    assert _covers(pg, ".pzx", (vw // 2, vh // 2)) == full
+    assert cov(".pzx", (vw // 2, vh // 2)) == full
     ctx.close()
     # 給司機看
     ctx, pg = _new(browser, PHONE, driver_url)
     _go(pg, "pg-d2")
     href = pg.evaluate("document.querySelector('section[data-pg=d2] .drvbtn').getAttribute('href')")
     pg.evaluate(f"location.hash='{href}'")
-    pg.wait_for_timeout(500)
-    assert _covers(pg, href, (vw // 2, 60)) == full
+    assert until(pg, lambda: _covers(pg, href, (vw // 2, 60)), lambda c: c == full) == full
     ctx.close()
 
 
@@ -592,21 +590,21 @@ def test_mid_swipe_the_header_holds_and_the_cards_glide(chromium, publish_url, c
             _go(pg, "pg-d2")
             if state == "map open":
                 pg.click("section[data-pg=d2] .mapc summary")
-                pg.wait_for_timeout(300)
+                rest(pg)
             if state == "folded":
                 _scroll(pg, "d2", _fold(pg, "d2"))
-            rest = pg.evaluate(f"{HEAD}('d2')")
+            head0 = pg.evaluate(f"{HEAD}('d2')")
             left0 = _rect(pg, "section[data-pg=d2] .mapc")[0]
             x0, y0 = 300, 600
             t("touchStart", x0, y0)
             for k in range(1, dx // 12 + 1):
                 t("touchMove", x0 - 12 * k, y0)
-                pg.wait_for_timeout(16)
-            pg.wait_for_timeout(200)
+                pg.wait_for_timeout(16)                    # the finger's pace: a frame a move
+            rest(pg)
             dx = 12 * (dx // 12)
             now, tgt = pg.evaluate(f"{HEAD}('d2')"), pg.evaluate(f"{HEAD}('d3')")
-            if [r[:5] for r in now] != [r[:5] for r in rest]:
-                bad.append((state, dx, "header moved", rest, now))
+            if [r[:5] for r in now] != [r[:5] for r in head0]:
+                bad.append((state, dx, "header moved", head0, now))
             past = dx > W / 2
             want = ("0", "1") if past else ("1", "0")
             if [r[5] for r in now] != [want[0]] * 3 or [r[5] for r in tgt] != [want[1]] * 3:
@@ -620,7 +618,7 @@ def test_mid_swipe_the_header_holds_and_the_cards_glide(chromium, publish_url, c
             if abs(ink[0] - ref[1]) > 3 or abs(ink[1] - ref[0]) > 3:
                 bad.append((state, dx, "border ink (today right, target left)", ink, ref))
             t("touchEnd")
-            pg.wait_for_timeout(800)
+            rest(pg)
             end = "pg-d3" if past else "pg-d2"
             if pg.evaluate(CUR) != [end, end[3:], 0]:
                 bad.append((state, dx, "release", pg.evaluate(CUR)))
@@ -693,7 +691,7 @@ def test_swipe_cost_budget(chromium, publish_url):
     for _ in range(5):
         x -= 8
         t("touchMove", x, y)
-        pg.wait_for_timeout(16)
+        pg.wait_for_timeout(16)                            # the finger's pace: a frame a move
     m0 = recalc()
     for _ in range(25):
         x -= 8
@@ -701,7 +699,7 @@ def test_swipe_cost_budget(chromium, publish_url):
         pg.wait_for_timeout(16)
     m1 = recalc()
     t("touchEnd")
-    pg.wait_for_timeout(600)
+    pg.wait_for_timeout(600)                               # no polling here: a probe would add style recalcs to the count
     m2 = recalc()
     per_move, release = (m1 - m0) / 25, m2 - m1
     assert pg.evaluate(CUR) == ["pg-d3", "d3", 0]
@@ -746,10 +744,10 @@ def test_theme_carries_and_is_saved(browser, publish_url):
     pg.goto(publish_url)
     pg.evaluate("localStorage.setItem('tripwork-theme','dark')")
     pg.reload()
-    pg.wait_for_timeout(300)
+    until(pg, lambda: pg.evaluate("document.getElementById('theme').checked"), bool)
     assert pg.evaluate("document.getElementById('theme').checked")
     pg.click(".bubble")
-    pg.wait_for_timeout(100)
+    until(pg, lambda: pg.evaluate("localStorage.getItem('tripwork-theme')"), lambda v: v == "light")
     assert pg.evaluate("localStorage.getItem('tripwork-theme')") == "light"
     assert not errs
     pg.close()
@@ -761,7 +759,7 @@ def test_theme_carry_survives_storage_errors(browser, publish_url):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError')}})")
     pg.goto(publish_url)
-    pg.wait_for_timeout(300)
+    rest(pg)
     pg.click(".bubble")
     assert not errs and pg.evaluate("document.getElementById('theme').checked")
     pg.close()
@@ -776,7 +774,7 @@ def test_opens_today_during_the_trip(browser, publish_url, viewport):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     _fake_today(pg, d2)
     pg.goto(publish_url)
-    pg.wait_for_timeout(500)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-d2")
     assert _cur(pg) == "pg-d2" and not errs
     pg.close()
 
@@ -787,7 +785,7 @@ def test_a_link_target_beats_today(browser, publish_url):
     pg = browser.new_page(viewport=PHONE)
     _fake_today(pg, R.itinerary()["days"][1]["date"])
     pg.goto(publish_url + "#t-d1-s1")
-    pg.wait_for_timeout(500)
+    rest(pg, hold=500)                                     # it stays there
     assert _cur(pg) == "pg-home"
     pg.close()
 
@@ -801,7 +799,7 @@ def test_a_fragment_that_names_no_place_still_opens_today(browser, publish_url, 
     pg = browser.new_page(viewport=PHONE)
     _fake_today(pg, R.itinerary()["days"][1]["date"])
     pg.goto(publish_url + frag)
-    pg.wait_for_timeout(500)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-d2")
     assert _cur(pg) == "pg-d2"
     pg.close()
 
@@ -813,7 +811,7 @@ def test_opens_home_outside_the_trip(browser, publish_url, viewport):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     _fake_today(pg, "2020-01-01")
     pg.goto(publish_url)
-    pg.wait_for_timeout(500)
+    rest(pg, hold=500)                                     # it stays there
     assert _cur(pg) == "pg-home" and not errs
     pg.close()
 
@@ -824,14 +822,14 @@ def test_back_always_returns_to_the_overview(browser, publish_url, viewport):
     pg = browser.new_page(viewport=viewport)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(publish_url)
-    pg.wait_for_timeout(300)
+    rest(pg)
     _go(pg, "pg-d1"); _go(pg, "pg-d2"); _go(pg, "pg-d3")
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home"
     _go(pg, "pg-lodging")
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home" and not errs
     pg.close()
 
@@ -839,13 +837,13 @@ def test_back_always_returns_to_the_overview(browser, publish_url, viewport):
 def test_back_after_a_swipe_still_lands_on_the_overview(browser, chromium, publish_url):
     errs = []
     ctx, pg = _new(chromium, PHONE, publish_url, touch=True, errors=errs)
-    pg.wait_for_timeout(300)
+    rest(pg)
     t = _touch(ctx, pg)
     _go(pg, "pg-d2")
     _angled(pg, t, 0, 260, left=True)
     assert _cur(pg) == "pg-d3"
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home" and not errs
     ctx.close()
 
@@ -854,7 +852,7 @@ def test_back_after_a_swipe_still_lands_on_the_overview(browser, chromium, publi
 
 def _click(pg, sel, nth=0):
     pg.evaluate(f"document.querySelectorAll({sel!r})[{nth}].click()")
-    pg.wait_for_timeout(250)
+    rest(pg)
 
 
 @pytest.fixture(scope="session")
@@ -878,7 +876,7 @@ def test_back_skips_in_page_anchors(browser, addr_url, viewport):
     pg = browser.new_page(viewport=viewport)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(publish_url)
-    pg.wait_for_timeout(300)
+    rest(pg)
     _go(pg, "pg-d2")
     n0 = pg.evaluate("history.length")
     d = "section[data-pg=d2] "
@@ -891,7 +889,7 @@ def test_back_skips_in_page_anchors(browser, addr_url, viewport):
     assert not pg.evaluate("!!document.querySelector('.drv:target')")
     assert pg.evaluate("history.length") == n0
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home" and not errs
     pg.close()
 
@@ -906,11 +904,11 @@ def test_today_has_the_overview_beneath(browser, chromium, publish_url, viewport
     pg.on("pageerror", lambda e: errs.append(str(e)))
     _fake_today(pg, R.itinerary()["days"][1]["date"])
     pg.goto(publish_url)
-    pg.wait_for_timeout(500)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-d2")
     assert _cur(pg) == "pg-d2"
     pg.mouse.click(5, 5)
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home" and not errs
     pg.close()
 
@@ -922,9 +920,9 @@ def test_today_back_without_a_click(browser, publish_url):
     pg = browser.new_page(viewport=PHONE)
     _fake_today(pg, R.itinerary()["days"][1]["date"])
     pg.goto(publish_url)
-    pg.wait_for_timeout(500)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-d2")
     pg.go_back()
-    pg.wait_for_timeout(400)
+    until(pg, lambda: _cur(pg), lambda c: c == "pg-home")
     assert _cur(pg) == "pg-home"
     pg.close()
 
@@ -935,12 +933,11 @@ def test_round_trips_do_not_grow_the_history(browser, publish_url, viewport):
     pg = browser.new_page(viewport=viewport)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(publish_url)
-    pg.wait_for_timeout(300)
+    rest(pg)
     n0 = pg.evaluate("history.length")
     for _ in range(3):
         _go(pg, "pg-d2")
         _go(pg, "pg-home")
-        pg.wait_for_timeout(300)
     assert pg.evaluate("history.length") <= n0 + 1 and _cur(pg) == "pg-home"
     assert pg.evaluate("history.state.pg") == "home" and not errs
     pg.close()
@@ -953,16 +950,16 @@ def _open_zoom(pg, kind):
     _go(pg, "pg-d2")
     if kind == "map":
         pg.click("section[data-pg=d2] .mapc summary")
-        pg.wait_for_timeout(300)
+        rest(pg)
         pg.evaluate("document.querySelector('section[data-pg=d2] .zck').click()")
-        pg.wait_for_timeout(400)
+        rest(pg)
         return "document.querySelector('section[data-pg=d2] .zck').checked"
     sid = pg.evaluate("document.querySelector('section[data-pg=d2] .pz').closest('.stop').id")
     pg.evaluate(f"location.hash='#{sid}'")
-    pg.wait_for_timeout(500)
+    rest(pg)
     pg.evaluate("document.querySelector('section[data-pg=d2] label.bpz').click()")       # its own layer since v2.2
     pg.wait_for_selector(".pzx", state="attached")
-    pg.wait_for_timeout(400)
+    rest(pg)
     return "!!document.querySelector('.pzx')"
 
 
@@ -1019,10 +1016,10 @@ def test_pull_down_leaves_a_scrolled_zoom_to_scroll(chromium, tour_publish_url):
     t = _touch(ctx, pg)
     _go(pg, "pg-d2")
     pg.evaluate("document.querySelectorAll('section[data-pg=d2] details.mapc').forEach(d=>d.open=true)")
-    pg.wait_for_timeout(300)
+    rest(pg)
     box = "section[data-pg=d2] .mv .zck"
     pg.evaluate(f"document.querySelector('{box}').click()")
-    pg.wait_for_timeout(400)
+    rest(pg)
     mv = f"document.querySelector('{box}').closest('.mv')"
     assert pg.evaluate(f"{mv}.scrollHeight > {mv}.clientHeight + 100"), "the fixture's zoom must scroll"
     pg.evaluate(f"{mv}.scrollTop = 1e4")
@@ -1033,7 +1030,7 @@ def test_pull_down_leaves_a_scrolled_zoom_to_scroll(chromium, tour_publish_url):
         pg.wait_for_timeout(20)
     assert pg.evaluate(f"{mv}.style.translate") == ""       # the layer did not follow the finger
     t("touchEnd")
-    pg.wait_for_timeout(600)
+    rest(pg)
     assert pg.evaluate(f"document.querySelector('{box}').checked")
     assert pg.evaluate(f"{mv}.scrollTop") < bottom - 60      # it scrolled back up instead
     pg.evaluate(f"{mv}.scrollTop = 0")
@@ -1067,7 +1064,7 @@ def test_a_swipe_from_the_screen_edge_is_left_to_the_system(chromium, publish_ur
             pg.wait_for_timeout(20)
         assert not _moved(pg), sub                       # mid-gesture: nothing of ours moves
         t("touchEnd")
-        pg.wait_for_timeout(500)
+        rest(pg, hold=500)                               # and nothing turns afterwards
         assert _cur(pg) == f"pg-{sub}"
     _go(pg, "pg-d2")
     for x0, dx in ((4, 260), (W - 4, -260)):              # left edge rightwards, right edge leftwards
@@ -1077,7 +1074,7 @@ def test_a_swipe_from_the_screen_edge_is_left_to_the_system(chromium, publish_ur
             pg.wait_for_timeout(20)
         assert not _moved(pg), x0
         t("touchEnd")
-        pg.wait_for_timeout(500)
+        rest(pg, hold=500)                               # and nothing turns afterwards
         assert _cur(pg) == "pg-d2"
     # the same swipe from inside the screen still works
     _drag(pg, t, 60, 500, 260, 0)
