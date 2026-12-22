@@ -2,6 +2,7 @@
 (and 360 x 640), with and without JavaScript."""
 import pytest
 from conftest import DESKTOP, PHONE
+from waits import still, until
 
 SMALL = {"width": 360, "height": 640}
 
@@ -114,13 +115,9 @@ def test_an_opened_stop_lands_at_the_card_top(open_page, hakodate_url, js):
         # 'still' (t-d2-s3 measured 137-142 px short, twice, never locally even under full CPU
         # load): the check is where the glide ends, polled up to 5 s -- a stop that never
         # reaches the card's top still fails
-        for _ in range(100):
-            top = _view_top(pg, sec)
-            m = pg.evaluate(f"""(()=>{{const L=document.querySelector('{sc}'),h=document.querySelector('#{tid} .hd-close').getBoundingClientRect();
-                return {{head:h.top-{top},atEnd:L.scrollTop>=L.scrollHeight-L.clientHeight-1}}}})()""")
-            if m["atEnd"] or 0 <= m["head"] <= 24:
-                break
-            pg.wait_for_timeout(50)
+        m = until(pg, lambda: pg.evaluate(f"""(()=>{{const L=document.querySelector('{sc}'),h=document.querySelector('#{tid} .hd-close').getBoundingClientRect();
+            return {{head:h.top-{_view_top(pg, sec)},atEnd:L.scrollTop>=L.scrollHeight-L.clientHeight-1}}}})()"""),
+                  lambda m: m["atEnd"] or 0 <= m["head"] <= 24)
         # the list card's 12 px padding (H1c: measured from the card's visible top) + the stop's own inset
         assert m["atEnd"] or 0 <= m["head"] <= 24, (tid, m)
         measured += not m["atEnd"]
@@ -197,12 +194,15 @@ def test_a_stop_taller_than_the_card_keeps_its_title_in_view(open_page, hakodate
     pg.click('.home .month label.stamp[for="pg-d2"]')
     rid = pg.eval_on_selector('section[data-pg="d2"] .stop:has(figure.bp)', "s => s.id")
     pg.click(f'section[data-pg="d2"] #{rid} a.hd-open')
-    pg.wait_for_timeout(900)
     sec = 'section[data-pg="d2"]'
-    top = _view_top(pg, sec)
-    view = pg.evaluate(f"document.querySelector('{_scroller(pg, sec)}').getBoundingClientRect().bottom") - top
-    m = pg.evaluate(f"""(()=>{{const s=document.getElementById('{rid}'),h=s.querySelector('.hd-close').getBoundingClientRect();
-        return {{tall:s.getBoundingClientRect().height>{view},head:h.top-{top}}}}})()""")
+
+    def read():
+        top = _view_top(pg, sec)
+        view = pg.evaluate(f"document.querySelector('{_scroller(pg, sec)}').getBoundingClientRect().bottom") - top
+        return pg.evaluate(f"""(()=>{{const s=document.getElementById('{rid}'),h=s.querySelector('.hd-close').getBoundingClientRect();
+            return {{tall:s.getBoundingClientRect().height>{view},head:h.top-{top}}}}})()""")
+    _settle(pg, _scroller(pg, sec))                               # a centring glide would start after the jump
+    m = until(pg, read, lambda m: m["tall"] and -1 <= m["head"] <= 24)
     assert m["tall"], "fixture: the photo stop must be taller than the phone's list card"
     assert -1 <= m["head"] <= 24, m                               # sub-pixel scroll rounding
 
@@ -280,11 +280,15 @@ def test_the_chip_row_hints_at_more_only_where_there_is_more(open_page, hakodate
     row = "section[data-pg=d2] .pmap .chips"
     assert pg.evaluate(f"(()=>{{const r=document.querySelector('{row}');return r.scrollWidth>r.clientWidth}})()")
     fades = {}
+    want = {"start": lambda f: f[0] == 0 and f[1] > 20, "middle": lambda f: f[0] > 20 and f[1] > 20,
+            "end": lambda f: f[0] > 20 and f[1] == 0}
     for name, pos in (("start", "0"), ("middle", "r.scrollWidth/2-r.clientWidth/2"), ("end", "r.scrollWidth")):
         pg.evaluate(f"(()=>{{const r=document.querySelector('{row}');r.scrollLeft={pos}}})()")
-        pg.wait_for_timeout(150)
-        fades[name] = pg.evaluate(f"(()=>{{const s=getComputedStyle(document.querySelector('{row}'));"
-                                  f"return [parseFloat(s.getPropertyValue('--fl')),parseFloat(s.getPropertyValue('--fr'))]}})()")
+        read = lambda: pg.evaluate(
+            f"(()=>{{const s=getComputedStyle(document.querySelector('{row}'));"
+            f"return [parseFloat(s.getPropertyValue('--fl')),parseFloat(s.getPropertyValue('--fr'))]}})()")
+        until(pg, read, want[name])
+        fades[name] = still(pg, read, hold=150)            # not the resting style read before the animation applied
     assert fades["start"][0] == 0 and fades["start"][1] > 20, fades
     assert fades["middle"][0] > 20 and fades["middle"][1] > 20, fades
     assert fades["end"][0] > 20 and fades["end"][1] == 0, fades
@@ -352,21 +356,23 @@ def test_the_driver_sheet_opens_full_screen_and_closes_back_to_the_open_stop(ope
     pg.evaluate("document.getElementById('pg-d2').checked=true")
     st = pg.eval_on_selector('section[data-pg="d2"] .stop[data-poi="hak-asaichi"]', "e => e.id")
     pg.evaluate(f"location.hash='#{st}'")
-    pg.wait_for_timeout(300)
+    at = lambda: _box(pg, f"#{st} .drvbtn")
+    until(pg, at, lambda b: b[2] > b[0])
+    still(pg, at, hold=300)                              # the jump is over: the forced click below aims at a resting button
     dd = pg.evaluate(f"""(()=>{{const b=document.querySelector('#{st} .drvbtn').getBoundingClientRect(),
         d=document.querySelector('#{st} .drvbtn').closest('dd');return [d.scrollWidth<=d.clientWidth+1, b.right<=window.innerWidth]}})()""")
     assert dd == [True, True], dd
     pg.click(f"#{st} .drvbtn", force=True)
-    pg.wait_for_timeout(300)
-    box = pg.evaluate(f"(()=>{{const r=document.getElementById('{st}-drv').getBoundingClientRect();"
-                      f"return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.getElementById('{st}-drv')).display]}})()")
+    box = until(pg, lambda: pg.evaluate(
+        f"(()=>{{const r=document.getElementById('{st}-drv').getBoundingClientRect();"
+        f"return [Math.round(r.width),Math.round(r.height),getComputedStyle(document.getElementById('{st}-drv')).display]}})()"),
+        lambda b: b == [vp["width"], vp["height"], "flex"])
     assert box == [vp["width"], vp["height"], "flex"], box
     # the sheet is a target inside the stop: the map keeps showing this stop's view
     shown = pg.evaluate("[...document.querySelectorAll('section[data-pg=d2] .mapc .mv')].filter(v=>getComputedStyle(v).display!=='none').map(v=>v.className)")
     assert shown and all("-all" not in c for c in shown), shown
     pg.click(f"#{st}-drv .drvx", force=True)
-    pg.wait_for_timeout(300)
-    assert pg.evaluate(f"getComputedStyle(document.getElementById('{st}-drv')).display") == "none"
+    assert until(pg, lambda: pg.evaluate(f"getComputedStyle(document.getElementById('{st}-drv')).display"), lambda v: v == "none") == "none"
     assert pg.evaluate(f"getComputedStyle(document.querySelector('#{st} .in')).display") != "none"   # stop still open
 
 

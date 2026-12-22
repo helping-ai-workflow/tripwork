@@ -5,6 +5,7 @@ hard under the title and faded the bar). The top gradient hangs from the title o
 scrolled; the bottom one goes at the end. The phone is unchanged."""
 import pytest
 from conftest import DESKTOP, PHONE
+from waits import still, until
 
 OP = "(q=>getComputedStyle(document.querySelector(q.split('::')[0]),q.includes('::')?'::'+q.split('::')[1]:null).opacity)"
 LIST = "section[data-pg=d2] .plist"
@@ -19,7 +20,7 @@ MID = 40
 def _d2(open_page, vp=DESKTOP):
     pg = open_page(vp, js=False)
     pg.evaluate("document.getElementById('pg-d2').checked=true")
-    pg.wait_for_timeout(200)
+    still(pg, lambda: [pg.evaluate(f"{OP}('{q}')") for q in (f"{LIST} > .dh-list::after", f"{LIST} > .fb")])
     return pg
 
 
@@ -27,19 +28,13 @@ def _op(pg, q, want, limit=2000):
     """The opacity q settles to: polled until it reads want or limit ms pass (WebKit can apply
     a scroll-driven value a frame or more after the scroll on a slow machine). Returns the last
     reading, so a gradient that never gets there still fails."""
-    got, waited = None, 0
-    while waited <= limit:
-        got = float(pg.evaluate(f"{OP}('{q}')"))
-        if got == want:
-            break
-        pg.wait_for_timeout(50); waited += 50
-    return got
+    return until(pg, lambda: float(pg.evaluate(f"{OP}('{q}')")), lambda v: v == want, ms=limit)
 
 
 def _scroll(pg, sel, where):
     to = "e.scrollHeight" if where == "end" else str(where)
     pg.evaluate(f"(e=>{{e.scrollTop={to}}})(document.querySelector('{sel}'))")
-    pg.wait_for_timeout(200)
+    still(pg, lambda: pg.evaluate(f"document.querySelector('{sel}').scrollTop"))      # .plist glides
 
 
 def test_the_desktop_scrollers_have_a_thin_bar_and_no_mask(open_page):
@@ -71,8 +66,8 @@ def test_the_list_fades_under_the_title_only_once_scrolled_and_not_at_the_end(op
 def test_a_sub_screen_fades_the_same_way(open_page):
     pg = open_page(SHORT, js=False)
     pg.evaluate("document.getElementById('pg-checklist').checked=true")
-    pg.wait_for_timeout(200)
     pb = "section[data-pg=checklist] .pb"
+    still(pg, lambda: [pg.evaluate(f"{OP}('{pb} > .{k}')") for k in ("ft", "fb")])
     assert pg.evaluate(f"(e=>e.scrollHeight>e.clientHeight+100)(document.querySelector('{pb}'))"), "fixture: should scroll"
     assert _op(pg, f"{pb} > .ft", 0) == 0
     _scroll(pg, pb, MID)
@@ -89,7 +84,8 @@ def test_the_bottom_gradient_sits_on_the_panels_edge(open_page):
     59 px up (fading a move row while the card below stayed clear). It must meet the edge."""
     pg = _d2(open_page, SHORT)
     _scroll(pg, LIST, MID)
-    gap = pg.evaluate(f"(l=>l.getBoundingClientRect().bottom-l.querySelector('.fb').getBoundingClientRect().bottom)(document.querySelector('{LIST}'))")
+    gap = until(pg, lambda: pg.evaluate(f"(l=>l.getBoundingClientRect().bottom-l.querySelector('.fb').getBoundingClientRect().bottom)(document.querySelector('{LIST}'))"),
+                lambda g: abs(g) <= 1.5)
     assert abs(gap) <= 1.5, gap
 
 
