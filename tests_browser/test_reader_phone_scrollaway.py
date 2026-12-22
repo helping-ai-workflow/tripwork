@@ -13,6 +13,7 @@ import io
 import pytest
 from conftest import DESKTOP, PHONE
 from PIL import Image
+from waits import still, until
 
 FOLD = 98                            # the small calendar's height (two weeks + weekdays), measured
 SHORT = {"width": 390, "height": 480}   # the fixture's D2 scrolls 200+ px here
@@ -25,8 +26,22 @@ def _sec(d):
 def _open(open_page, d="d2", vp=SHORT, js=False):
     pg = open_page(vp, js=js)
     pg.evaluate(f"document.getElementById('pg-{d}').checked=true")
-    pg.wait_for_timeout(200)
+    still(pg, lambda: _state(pg, d))
     return pg
+
+
+def _state(pg, d):
+    """Where the day stands: its scroll, the fold it drives, and which stepper label shows."""
+    return pg.evaluate(f"""(s=>{{const u=s.querySelector('.ymrow .unf');
+        return [s.querySelector('.plist').scrollTop,s.querySelector('.pmap').getBoundingClientRect().top,
+                s.querySelector('.lcap').getBoundingClientRect().top,u&&getComputedStyle(u).visibility,
+                ...[...s.querySelectorAll('.pcal .dstep label')].map(e=>getComputedStyle(e).visibility+getComputedStyle(e).display)]}})(document.querySelector('{_sec(d)}'))""")
+
+
+def _touch(pg, d, kind):
+    """A finger down (touchstart) or up (touchend) on the list: while one is down the reader's
+    settle leaves the scroll alone."""
+    pg.evaluate(f"document.querySelector('{_sec(d)} .plist').dispatchEvent(new Event('{kind}',{{bubbles:true}}))")
 
 
 def _top(pg, sel):
@@ -35,7 +50,7 @@ def _top(pg, sel):
 
 def _scroll(pg, d, y):
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={y};L.style.scrollBehavior=''}})(document.querySelector('{_sec(d)} .plist'))")
-    pg.wait_for_timeout(150)
+    still(pg, lambda: _state(pg, d), hold=150)
 
 
 def _checked(pg):
@@ -50,8 +65,11 @@ def _tap_arrow(pg, d, which):
     """A real tap where the arrow is drawn: whichever of its two labels shows takes it."""
     x, y = pg.eval_on_selector(f"{_sec(d)} .pcal .dstep .sw:{which}-child",
                                "e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}")
+    before = _checked(pg)
     pg.mouse.click(x, y)
-    pg.wait_for_timeout(250)
+    until(pg, lambda: _checked(pg), lambda c: c != before)
+    d = _checked(pg)[3:].rstrip("f")
+    still(pg, lambda: _state(pg, d), hold=250)
 
 
 def test_the_page_stays_and_only_the_card_scrolls(open_page):
@@ -67,16 +85,19 @@ def test_the_page_stays_and_only_the_card_scrolls(open_page):
 
 def test_scrolling_the_card_puts_the_calendar_away_first(open_page):
     """Where a script runs the fold follows the finger 1:1 (with none it jumps at half its
-    height: test_with_no_script_the_calendar_is_open_or_folded_never_between). Each position
-    is read before the stopped-between scroll settles (140 ms)."""
+    height: test_with_no_script_the_calendar_is_open_or_folded_never_between). The finger
+    stays down throughout, so the stopped-between settle leaves each position alone."""
     pg = _open(open_page, js=True)
     stop = f"{_sec('d2')} .plist .stop:nth-of-type(3)"
+    _touch(pg, "d2", "touchstart")
     at = {}
+
+    def read():
+        return {k: _top(pg, sel) for k, sel in (("ym", f"{_sec('d2')} .ymrow"), ("dh", f"{_sec('d2')} .pcal .dh"),
+                                                ("map", f"{_sec('d2')} .pmap"), ("card", f"{_sec('d2')} .lcap"), ("stop", stop))}
     for s in (0, 49, FOLD, 200):
         pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={s}}})(document.querySelector('{_sec('d2')} .plist'))")
-        pg.wait_for_timeout(30)
-        at[s] = {k: _top(pg, sel) for k, sel in (("ym", f"{_sec('d2')} .ymrow"), ("dh", f"{_sec('d2')} .pcal .dh"),
-                                                  ("map", f"{_sec('d2')} .pmap"), ("card", f"{_sec('d2')} .lcap"), ("stop", stop))}
+        at[s] = until(pg, read, lambda m: not s or all(abs(at[0][k] - m[k] - min(s, FOLD)) <= 1 for k in ("dh", "map", "card")))
     for s in (49, FOLD, 200):
         up = min(s, FOLD)
         assert abs(at[s]["ym"] - at[0]["ym"]) <= .5, s                      # the 總覽 row stays
@@ -160,8 +181,7 @@ def test_a_jumped_to_stop_lands_at_the_cards_top(open_page):
     for target in (ids[0], ids[len(ids) // 2]):
         _scroll(pg, "d2", 0)
         pg.evaluate(f"location.hash='#{target}'")
-        pg.wait_for_timeout(700)
-        gap = _top(pg, f"#{target}") - _top(pg, f"{_sec('d2')} .lcap")
+        gap = until(pg, lambda: _top(pg, f"#{target}") - _top(pg, f"{_sec('d2')} .lcap"), lambda g: 0 <= g <= 24)
         assert 0 <= gap <= 24, (target, gap)
 
 
@@ -177,17 +197,20 @@ def test_opening_the_map_keeps_the_calendar_where_it_is(open_page):
     _scroll(pg, "d2", 200)
     folded = _top(pg, f"{sec} .pmap")
     assert abs(folded - (map_open_cal - FOLD)) <= 1, "fixture: should fold"
+    is_open = lambda: pg.eval_on_selector(f"{sec} .mapc", "e=>e.open")
     pg.locator(summ).click()
-    pg.wait_for_timeout(250)
-    assert pg.eval_on_selector(f"{sec} .mapc", "e=>e.open")
+    assert until(pg, is_open, bool)
+    still(pg, lambda: _state(pg, "d2"), hold=250)
     assert abs(_top(pg, f"{sec} .pmap") - folded) <= 1, "the map opened and the calendar came back"
     assert pg.evaluate(f"document.querySelector('{sec} .plist').scrollTop") == 200
     pg.locator(summ).click()
-    pg.wait_for_timeout(250)
+    assert until(pg, is_open, lambda o: not o) is False
+    still(pg, lambda: _state(pg, "d2"), hold=250)
     assert abs(_top(pg, f"{sec} .pmap") - folded) <= 1
     _scroll(pg, "d2", 0)
     pg.locator(summ).click()
-    pg.wait_for_timeout(250)
+    assert until(pg, is_open, bool)
+    still(pg, lambda: _state(pg, "d2"), hold=250)
     assert abs(_top(pg, f"{sec} .pmap") - map_open_cal) <= 1, "an open calendar stays open"
 
 
@@ -200,16 +223,16 @@ def test_the_zoomed_map_covers_the_screen_with_the_calendar_folded(open_page):
     pg.evaluate(f"(L=>{{L.style.paddingBottom='600px'}})(document.querySelector('{sec} .plist'))")
     _scroll(pg, "d2", 200)
     pg.locator(f"{sec} .mapc > summary").click()
-    pg.wait_for_timeout(250)
+    until(pg, lambda: pg.eval_on_selector(f"{sec} .mapc", "e=>e.open"), bool)
+    still(pg, lambda: _state(pg, "d2"))
     frame = pg.locator(f"{sec} .mv .mframe").filter(visible=True).first
     frame.click(position={"x": 12, "y": 12})
-    pg.wait_for_timeout(300)
-    box = pg.evaluate(f"""(()=>{{const m=[...document.querySelectorAll('{sec} .mv')].find(v=>v.querySelector('.zck:checked'));
-        const r=m.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}})()""")
-    assert box[0] <= 0.5 and box[1] <= 0.5 and box[2] >= PHONE["width"] - 1 and box[3] >= PHONE["height"] - 1, box
+    covers = lambda b: b and b[0] <= 0.5 and b[1] <= 0.5 and b[2] >= PHONE["width"] - 1 and b[3] >= PHONE["height"] - 1
+    box = until(pg, lambda: pg.evaluate(f"""(()=>{{const m=[...document.querySelectorAll('{sec} .mv')].find(v=>v.querySelector('.zck:checked'));
+        if(!m)return null;const r=m.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}})()"""), covers)
+    assert covers(box), box
     pg.mouse.click(PHONE["width"] / 2, PHONE["height"] - 20)       # far from the frame: closes
-    pg.wait_for_timeout(250)
-    assert pg.evaluate(f"document.querySelectorAll('{sec} .zck:checked').length") == 0
+    assert until(pg, lambda: pg.evaluate(f"document.querySelectorAll('{sec} .zck:checked').length"), lambda n: n == 0) == 0
 
 
 # --- H1c2: the stepper keeps the calendar put away, with no script ---
@@ -235,7 +258,10 @@ def test_the_stepper_keeps_a_put_away_calendar_put_away(open_page):
 @pytest.mark.parametrize("s,want", [(0, "pg-d3"), (30, "pg-d3"), (70, "pg-d3f")])
 def test_the_stepper_follows_how_far_the_calendar_is_away(open_page, s, want):
     pg = _open(open_page)
+    open_map = _folded(pg, "d2")
     _scroll(pg, "d2", s)
+    if want.endswith("f"):
+        until(pg, lambda: _folded(pg, "d2"), lambda t: abs(t - (open_map - FOLD)) <= 1)
     _tap_arrow(pg, "d2", "last")
     assert _checked(pg) == want
 
@@ -251,9 +277,8 @@ def test_the_month_opens_a_put_away_calendar_at_the_top(open_page):
     assert pg.eval_on_selector(unf, "e=>getComputedStyle(e).visibility") == "hidden"   # scrolled: not a button
     _scroll(pg, "d3", 0)
     pg.locator(f"{_sec('d3')} .ymrow .ym").click()
-    pg.wait_for_timeout(200)
-    assert _checked(pg) == "pg-d3"
-    assert abs(_folded(pg, "d3") - open_map) <= 1                             # the calendar is back
+    assert until(pg, lambda: _checked(pg), lambda c: c == "pg-d3") == "pg-d3"
+    assert abs(until(pg, lambda: _folded(pg, "d3"), lambda t: abs(t - open_map) <= 1) - open_map) <= 1                             # the calendar is back
 
 
 def test_a_short_day_opened_folded_still_offers_the_month(open_page):
@@ -262,10 +287,12 @@ def test_a_short_day_opened_folded_still_offers_the_month(open_page):
     pg = open_page(PHONE, js=False)
     for d in _days(pg):
         pg.evaluate(f"document.getElementById('pg-{d}f').checked=true")
-        pg.wait_for_timeout(80)
-        m = pg.evaluate(f"""(s=>{{const L=s.querySelector('.plist'),u=s.querySelector('.ymrow .unf');
+        offered = lambda m: m[0] > 0 and m[1] != "none" and m[2] == "visible"
+        read = lambda: pg.evaluate(f"""(s=>{{const L=s.querySelector('.plist'),u=s.querySelector('.ymrow .unf');
             return [L.scrollHeight-L.clientHeight,getComputedStyle(u).display,getComputedStyle(u).visibility]}})(document.querySelector('{_sec(d)}'))""")
-        assert m[0] > 0 and m[1] != "none" and m[2] == "visible", (d, m)
+        until(pg, read, offered)
+        m = still(pg, read, hold=80)                    # and it stays offered
+        assert offered(m), (d, m)
 
 
 def test_the_desktop_has_one_stepper_and_no_fold(open_page):
@@ -273,8 +300,8 @@ def test_the_desktop_has_one_stepper_and_no_fold(open_page):
     pg.evaluate("document.getElementById('pg-d2').checked=true")
     assert pg.locator(f"{_sec('d2')} .plist .dh-list .dstep .sf").count() == 0
     pg.evaluate("document.getElementById('pg-d2f').checked=true")             # a folded day on a wide screen
-    pg.wait_for_timeout(100)
-    assert pg.eval_on_selector(_sec("d2"), "e=>getComputedStyle(e).display") != "none"
+    shown = lambda: pg.eval_on_selector(_sec("d2"), "e=>getComputedStyle(e).display")
+    assert until(pg, shown, lambda v: v != "none") != "none"
     assert pg.eval_on_selector(f"{_sec('d2')} .lcap", "e=>getComputedStyle(e).display") == "none"
 
 
@@ -289,7 +316,7 @@ def test_the_fold_is_the_calendars_own_height(browser, request, url):
     pg = browser.new_page(viewport={"width": 390, "height": 480}, java_script_enabled=False)
     pg.goto(request.getfixturevalue(url))
     pg.evaluate("document.getElementById('pg-d2').checked=true")
-    pg.wait_for_timeout(200)
+    still(pg, lambda: _state(pg, "d2"))
     sec = _sec("d2")
     h = pg.eval_on_selector(f"{sec} .pcal .mini", "e=>e.getBoundingClientRect().height")
     map0 = _top(pg, f"{sec} .pmap")
@@ -298,11 +325,7 @@ def test_the_fold_is_the_calendars_own_height(browser, request, url):
     _scroll(pg, "d2", h + 40)
     # CI's headless WebKit can apply the scroll-driven fold a few frames late on the heavy
     # many-week page (it read 0 once): wait for it, up to 3 s -- a fold that never comes fails
-    for _ in range(60):
-        rose = map0 - _top(pg, f"{sec} .pmap")
-        if abs(rose - h) <= 1:
-            break
-        pg.wait_for_timeout(50)
+    rose = until(pg, lambda: map0 - _top(pg, f"{sec} .pmap"), lambda r: abs(r - h) <= 1, ms=3000)
     ym = pg.eval_on_selector(f"{sec} .ymrow", "e=>e.getBoundingClientRect().bottom")
     dh = _top(pg, f"{sec} .pcal .dh")
     pg.close()
@@ -324,7 +347,8 @@ def test_with_no_script_the_calendar_is_open_or_folded_never_between(open_page):
     h, open_map = _cal(pg)
     for s, want in ((h / 2 - 2, open_map), (h / 2 + 2, open_map - h), (h, open_map - h), (4, open_map)):
         _scroll(pg, "d2", s)
-        assert abs(_cal(pg)[1] - want) <= 1, (s, _cal(pg)[1], want)
+        got = until(pg, lambda: _cal(pg)[1], lambda t: abs(t - want) <= 1)
+        assert abs(got - want) <= 1, (s, got, want)
 
 
 def _settled(pg, d="d2", limit=3000):
@@ -343,12 +367,17 @@ def test_with_a_script_the_fold_follows_the_finger_then_settles(open_page):
     pg = _open(open_page, js=True)
     h, open_map = _cal(pg)
     L = f"document.querySelector('{_sec('d2')} .plist')"
+    at = lambda: pg.evaluate(f"{L}.scrollTop")
+    _touch(pg, "d2", "touchstart")                            # mid-gesture: 1:1, not a jump
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={h / 4}}})({L})")
-    pg.wait_for_timeout(30)                                   # mid-gesture: 1:1, not a jump
-    assert abs(_cal(pg)[1] - (open_map - h / 4)) <= 1.5, (_cal(pg)[1], open_map - h / 4)
-    assert _settled(pg) == 0                                  # stopped a quarter in: opens
+    got = until(pg, lambda: _cal(pg)[1], lambda t: abs(t - (open_map - h / 4)) <= 1.5)
+    assert abs(got - (open_map - h / 4)) <= 1.5, (got, open_map - h / 4)
+    assert abs(still(pg, at, hold=400) - h / 4) <= 1          # (engines round 24.5) a finger resting there: past the settle's 140 ms, left alone
+    _touch(pg, "d2", "touchend")
+    pg.evaluate(f"(L=>{{L.scrollTop={round(h / 4) + 2}}})({L})")   # the last of the scroll, finger up
+    assert until(pg, at, lambda y: y == 0) == 0               # stopped a quarter in: opens
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={round(h * .7)}}})({L})")
-    assert abs(_settled(pg) - h) <= 1                         # stopped past half: folds
+    assert abs(until(pg, at, lambda y: abs(y - h) <= 1) - h) <= 1   # stopped past half: folds
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={h + 80}}})({L})")
     assert _settled(pg) == h + 80                             # reading the list: left alone
 
@@ -361,12 +390,10 @@ def test_with_a_script_a_day_opened_folded_can_still_be_pulled_open(open_page):
     pg = _open(open_page, js=True)
     h, open_map = _cal(pg)
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={h + 40}}})(document.querySelector('{_sec('d2')} .plist'))")
-    pg.wait_for_timeout(300)
+    until(pg, lambda: _cal(pg)[1], lambda t: abs(t - (open_map - h)) <= 1)
     _tap_arrow(pg, "d2", "last")
-    pg.wait_for_timeout(200)
     assert _checked(pg) == "pg-d3"
-    assert abs(_cal(pg, "d3")[1] - (open_map - h)) <= 1                 # arrives folded
+    assert abs(until(pg, lambda: _cal(pg, "d3")[1], lambda t: abs(t - (open_map - h)) <= 1) - (open_map - h)) <= 1                 # arrives folded
     assert pg.evaluate(f"document.querySelector('{_sec('d3')} .plist').scrollTop") == h
     pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop=0}})(document.querySelector('{_sec('d3')} .plist'))")
-    pg.wait_for_timeout(200)
-    assert abs(_cal(pg, "d3")[1] - open_map) <= 1                       # pulled down: open
+    assert abs(until(pg, lambda: _cal(pg, "d3")[1], lambda t: abs(t - open_map) <= 1) - open_map) <= 1                       # pulled down: open
