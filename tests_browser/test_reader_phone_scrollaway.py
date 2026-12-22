@@ -382,6 +382,26 @@ def test_with_a_script_the_fold_follows_the_finger_then_settles(open_page):
     assert _settled(pg) == h + 80                             # reading the list: left alone
 
 
+@pytest.mark.parametrize("part,ends_folded", [(.25, False), (.7, True)], ids=["quarter", "past-half"])
+def test_a_finger_that_rests_then_lifts_leaves_nothing_between(open_page, part, ends_folded):
+    """The settle ran only after a scroll's last event. A finger that stopped mid-fold and
+    stayed longer than that, then lifted, scrolled no more -- and the calendar stayed half
+    open. Lifting the last finger settles it; lifting one of two does not."""
+    pg = _open(open_page, js=True)
+    h, _ = _cal(pg)
+    L = f"document.querySelector('{_sec('d2')} .plist')"
+    at = lambda: pg.evaluate(f"{L}.scrollTop")
+    _touch(pg, "d2", "touchstart")
+    _touch(pg, "d2", "touchstart")
+    pg.evaluate(f"(L=>{{L.style.scrollBehavior='auto';L.scrollTop={round(h * part)}}})({L})")
+    assert abs(still(pg, at, hold=400) - round(h * part)) <= 1        # resting on the glass: left alone
+    _touch(pg, "d2", "touchend")
+    assert abs(still(pg, at, hold=400) - round(h * part)) <= 1        # one finger still down
+    _touch(pg, "d2", "touchend")
+    want = h if ends_folded else 0
+    assert abs(until(pg, at, lambda y: abs(y - want) <= 1) - want) <= 1
+
+
 def test_with_a_script_a_day_opened_folded_can_still_be_pulled_open(open_page):
     """The user's check: in the script version, Day 3 reached by › with the calendar away
     could not be pulled open -- the day opened on pg-d3f, whose list keeps no room above
