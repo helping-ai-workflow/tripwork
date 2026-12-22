@@ -31,6 +31,8 @@
 
 - None. Re-export and publish a trip to give its page the two phone fixes.
 
+Tests: 2452 passed, 2 skipped in CI (the two consumer-workspace checks skip there); with the consumer workspace, 2454 passed and the privacy check passes.
+
 ## 3.2.0 — where to change trains, when to be at the airport, and a re-verify that keeps what it verified
 
 From the 2026-11-18 review of a consumer trip's issues (#22–#39); every visual choice was
