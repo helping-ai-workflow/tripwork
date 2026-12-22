@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.2.1 — opening a stop always gets there, and the calendar never stays half open
+
+### Fixed
+
+- **A tapped stop no longer throws the list back to its top** (phone). The reader settles a
+  scroll that rests between "calendar open" and "calendar folded". A jump to a stop that stalled
+  for more than 140 ms looked the same and was scrolled back to 0. The settle now leaves a jump
+  alone until it has arrived.
+- **A finger that rests mid-fold, then lifts, no longer leaves the calendar half open.** The
+  settle now looks again when the last finger lifts. A flick keeps its momentum.
+- `scripts/publish.py` runs wrangler at an exact version (3.114.17) and refuses a tool with a
+  floating one.
+- The package ships `scripts.render.publish`; it was missing from `pyproject.toml`.
+
+### Added
+
+- `itinerary-gate` reminders, never blocking: a scheduled stop farther from its station than the
+  trip's walking limit, and a weekday rush-hour train or bus when an elder or a child travels.
+- The survey table groups the newer categories (cha chaan teng, dim sum, roast meat; event,
+  ferry, night view, ski, transport experience).
+
+### Tests
+
+- The browser tests of the publish build, the photo layer and scrolling wait on the page's state
+  instead of a fixed time (`tests_browser/waits.py`). CI pins Playwright and the pixel tests'
+  body font.
+
+### Migration
+
+- None. Re-export and publish a trip to give its page the two phone fixes.
+
 ## 3.2.0 — where to change trains, when to be at the airport, and a re-verify that keeps what it verified
 
 From the 2026-11-18 review of a consumer trip's issues (#22–#39); every visual choice was
