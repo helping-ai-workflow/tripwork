@@ -36,3 +36,23 @@ def still(pg, read, hold=200, ms=5000, step=25):
             last, since = now, t
         if (t - since) * 1000 >= hold or (t - start) * 1000 > ms:
             return now
+
+
+_REST = """([hold,ms])=>new Promise(done=>{const t0=performance.now();
+ const busy=a=>(a.playState==='running'||a.pending)&&a.timeline instanceof DocumentTimeline&&!(a.effect&&a.effect.getComputedTiming().endTime===Infinity);
+ const sig=()=>{const c=document.querySelector('input[name=pg]:checked');let s=(c?c.id:'')+location.hash;
+  document.querySelectorAll('*').forEach((e,i)=>{if(e.scrollTop||e.scrollLeft)s+='|'+i+':'+e.scrollTop+','+e.scrollLeft});
+  document.querySelectorAll('.page.day,.pmap,.lcap,.pzx').forEach(e=>{const r=e.getBoundingClientRect();s+='|'+e.className+r.x+','+r.y+','+r.width+','+r.height});return s};
+ let last=null,since=t0,frames=0;
+ (function f(){const n=performance.now(),now=sig();
+  if(now!==last||document.getAnimations().some(busy)){last=now;since=n;frames=0}else frames++;
+  if(n-since>=hold&&frames>=6)return done(true);if(n-t0>ms)return done(false);requestAnimationFrame(f)})()})"""
+
+
+def rest(pg, hold=300, ms=6000):
+    """Wait until the reader is at rest: no animation running, and the checked page, every
+    scroll position and the moving parts unchanged for hold ms AND 6 drawn frames -- a stalled
+    engine draws none, so a stall does not read as rest. Needs JavaScript on. Like `still` it
+    cannot tell "not started" from "not going to": the reader's own timers are up to 140 ms
+    (the fold's settle), so hold stays well above that. A page that never rests fails here."""
+    assert pg.evaluate(_REST, [hold, ms]), f"the page was still moving after {ms} ms"
