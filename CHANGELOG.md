@@ -18,6 +18,10 @@
 - **What a map link opens** (#53): `gmaps_place_check` records whether a place id opens the place or
   its building, address, road or district. The latter fails the gate
   (`map_links_open_the_place`); a place with no reviews is a warning, a bus stop is exempt.
+- **On the page:** a 須知 bar under the ride, meal, visit or check-in that needs it (each once per
+  trip, a taxi's on the first ride of every day; never on the rides at home, before the first
+  flight or after the last); a 當地須知 tile and screen with the notes to remember first;
+  what to do before leaving also joins the pre-trip checklist. The markdown has a 當地須知 section.
 
 ### Migration
 
@@ -26,7 +30,13 @@
 - A place id with no `gmaps_place_check` is a notice; look it up again asking for `types` and
   `userRatingCount`.
 
-Tests: TBD
+### Tests
+
+- `tests/test_e2e_v330_local_notes.py` takes one trip with all three defects through the gate,
+  export and export-gate; `tests_browser/test_reader_local_notes.py` checks the page in both engines.
+
+Tests: 2537 passed with the corpus and a consumer workspace present; CI has no workspace and skips
+the check that needs one. The browser suite runs apart.
 
 ## 3.2.1 — opening a stop always gets there, and the calendar never stays half open
 

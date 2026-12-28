@@ -90,7 +90,7 @@ def render_reader(itinerary, poi_map, *, brief=None, accommodations=None, adviso
     ctx.forecast = forecast if isinstance(forecast, dict) else None      # #31
     ctx.local_notes = local_notes if isinstance(local_notes, dict) else None      # #52
     ctx.ln_plan = notes_view.plan(ctx)
-    pages = (["home", "lodging", "transport", "meals", "advisory", *(["notes"] if notes_view.has_screen(ctx) else []), "checklist"]
+    pages = (["home", "lodging", "transport", "meals", "advisory", *(["notes"] if notes_view.count(ctx) else []), "checklist"]
              + [f"d{i}" for i in range(1, len(ctx.days) + 1)])
     # each day has a second radio, pg-dNf: the day opened with its small calendar put away --
     # the phone's stepper takes it once the calendar is mostly away (H1c2, theme.py), so a
@@ -100,7 +100,7 @@ def render_reader(itinerary, poi_map, *, brief=None, accommodations=None, adviso
                      for p in pages)
     body = (f'<input autocomplete="off" type="checkbox" id="theme">{radios}'
             f'{home(ctx)}{lodging_screen(ctx)}{transport_screen(ctx)}{meals_screen(ctx)}'
-            f'{advisory_screen(ctx)}{notes_view.screen(ctx) if notes_view.has_screen(ctx) else ""}{checklist_screen(ctx)}'
+            f'{advisory_screen(ctx)}{notes_view.screen(ctx) if notes_view.count(ctx) else ""}{checklist_screen(ctx)}'
             f'{"".join(day_page(ctx, i) for i in range(1, len(ctx.days) + 1))}'
             f'<label class="bubble" for="theme" aria-label="切換深色／淺色">'
             f'<span class="moon">{icon("moon")}</span><span class="sun">{icon("sun")}</span></label>')

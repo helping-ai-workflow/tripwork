@@ -3,7 +3,7 @@
 **用一句話請 Claude 排旅遊行程，拿到一份每個地點都查證過的行程：手機打開就能用，離線也能看。**
 
 <p align="center">
-  <img src="docs/images/readme/phone-home.jpg" width="250" alt="手機首頁：搞笑標題、只畫行程那幾週的紀念章月曆、交通／餐廳／住宿／出入境／待辦、旅程與費用">
+  <img src="docs/images/readme/phone-home.jpg" width="250" alt="手機首頁：搞笑標題、只畫行程那幾週的紀念章月曆、交通／餐廳／住宿／出入境／須知／待辦、旅程與費用">
   <img src="docs/images/readme/phone-day.jpg" width="250" alt="手機的每日行程：點開一站，照片、停留時間、營業時間、安排與來源">
   <img src="docs/images/readme/phone-map.jpg" width="250" alt="每日地圖：點時間膠囊跳到那一站">
 </p>

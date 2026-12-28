@@ -281,3 +281,19 @@ def test_a_must_for_before_departure_joins_the_checklist():
     assert [i["task"] for i in items] == ["先裝交通卡 App"]
     assert items[0]["kind"] == "出發前確認" and items[0]["detail"] == "出發前先加卡。"
     assert items[0]["links"] == [{"label": "示意來源", "url": "https://transport.gov.example/fare"}]
+
+
+def test_a_must_about_the_lodging_stands_at_the_first_check_in():
+    from types import SimpleNamespace
+    from scripts.render.reader.local_notes import plan
+    days = [{"date": d, "rows": [{"slot": "lodging", "poi_id": "h"}]} for d in ("2026-08-01", "2026-08-02")]
+    ctx = SimpleNamespace(days=days, legs=None, local_notes=local_notes([note("S1", title="押金", place="stay", claim="tip")]))
+    assert [i for i, d in enumerate(days) for r in d["rows"] if id(r) in plan(ctx)] == [0]
+
+
+def test_a_taxi_note_comes_back_every_day_on_the_first_ride_only():
+    from types import SimpleNamespace
+    from scripts.render.reader.local_notes import plan
+    days = [{"date": d, "rows": [dict(TAXI), dict(TAXI)]} for d in ("2026-08-01", "2026-08-02")]
+    marked = plan(SimpleNamespace(days=days, legs=None, local_notes=local_notes([note()])))
+    assert [[id(r) in marked for r in d["rows"]] for d in days] == [[True, False], [True, False]]

@@ -6,7 +6,7 @@ Generated link markup ([name](url)) is never escaped — only free text is.
 """
 import re
 from scripts.cost import parts_line
-from scripts.local_notes import GROUP_NAME, notes_of, text_of
+from scripts.local_notes import GROUP_NAME, checklist_items as notes_checklist, notes_of, text_of
 from scripts.render.heading import dates_line, trip_title
 from scripts.render.gmaps_links import link_markdown, dir_url, search_url
 from scripts.transfer import machine_line, move_facts, transfer_line
@@ -317,7 +317,7 @@ def render_markdown_page(itin, poi_map, cost=None, brief=None, legs=None, reserv
             lines.append(f"- {md_escape(date)} {md_escape(alternative_line(a))}")
         lines.append("")
 
-    checklist = reservation.visible_checklist(itin, legs, reservations, poi_map)
+    checklist = reservation.visible_checklist(itin, legs, reservations, poi_map) + notes_checklist(local_notes)
     centroid = merged_line(itin, poi_map)
     if centroid:
         checklist.append(centroid)
