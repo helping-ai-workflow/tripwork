@@ -26,10 +26,12 @@ def candidates_stale(candidate_ids, verified_ids):
 _ROUTES = (
     (("chosen lodging", "required facility", "accommodations stop ",
       "accommodations.yaml absent", "lodging area label missing: ",
-      "lodging source record incomplete: "), "tripwork:accommodation-research"),
+      "lodging source record incomplete: ", "lodging map link opens "), "tripwork:accommodation-research"),
     (("legs[", "legs.yaml absent", "legs official source "), "tripwork:inter-stop-legs"),
     (("routing hop ", "routing.yaml absent"), "tripwork:routing-audit"),
-    (("cost.total", "cost.by_category", "cost.yaml absent"), "tripwork:cost-rollup"),
+    # #52: before cost -- a taxi item's parts are read from the notes' extras
+    (("local notes ", "local-notes.yaml absent"), "tripwork:local-notes"),
+    (("cost.total", "cost.by_category", "cost.yaml absent", "cost taxi item "), "tripwork:cost-rollup"),
     # v2.1.0 §5: an official source that is a search results page -- only the stage
     # that wrote the record can find the page it links to (gate.official_search_failures).
     (("advisory official source ",), "tripwork:travel-advisory"),
@@ -66,7 +68,8 @@ _ROUTES = (
     # v1.0 P1: "POI source record incomplete: " (site/note/site_local) -- the
     # sources list lives in verified-pois.yaml, which only source-verify writes.
     # The lodging twin goes to accommodation-research above.
-    (("carries neither hours.close", "pois[", "POI source record incomplete: "),
+    (("carries neither hours.close", "pois[", "POI source record incomplete: ",
+      "POI map link opens "),
      "tripwork:source-verify"),
     # trip-brief is its own group: short_name and headline live in
     # trip-brief.yaml, and the headline is a user pick, so re-entering trip-brief
@@ -155,9 +158,12 @@ _DEPS = {
     "seasonal.yaml": {"trip-brief.yaml": WHOLE_DOC, "routing.yaml": WHOLE_DOC,
                       "accommodations.yaml": WHOLE_DOC},
     "transit.yaml": {"trip-brief.yaml": WHOLE_DOC, "verified-pois.yaml": WHOLE_DOC},
+    "local-notes.yaml": {"trip-brief.yaml": WHOLE_DOC, "verified-pois.yaml": WHOLE_DOC,
+                         "accommodations.yaml": WHOLE_DOC, "legs.yaml": WHOLE_DOC,
+                         "transit.yaml": WHOLE_DOC},
     "cost.yaml": {"trip-brief.yaml": WHOLE_DOC, "accommodations.yaml": WHOLE_DOC,
-                  "legs.yaml": WHOLE_DOC},
-    "itinerary.yaml": {},   # synthesis reads nine artifacts; see the note below
+                  "legs.yaml": WHOLE_DOC, "local-notes.yaml": WHOLE_DOC},
+    "itinerary.yaml": {},   # synthesis reads ten artifacts; see the note below
 }
 
 # The artifacts each gate CLI actually opens. Rule 13 and rule 15 compare their
@@ -165,11 +171,12 @@ _DEPS = {
 GATE_INPUTS = ("itinerary.yaml", "verified-pois.yaml", "trip-brief.yaml",
                "accommodations.yaml", "calendar.yaml", "advisory.yaml",
                "legs.yaml", "routing.yaml", "cost.yaml", "seasonal.yaml",
-               "reservations.yaml", "transit.yaml")
+               "reservations.yaml", "transit.yaml", "local-notes.yaml")
 # v1.0: export_gate also opens trip-brief.yaml -- the deliverable names come from
 # its short_name -- so a renamed trip makes the export report stale too.
 EXPORT_GATE_INPUTS = ("itinerary.yaml", "verified-pois.yaml", "accommodations.yaml",
-                      "verified-pois-media.yaml", "trip-brief.yaml", "reservations.yaml")
+                      "verified-pois-media.yaml", "trip-brief.yaml", "reservations.yaml",
+                      "local-notes.yaml")
 
 # export_gate.py reads and passes judgement on every one of these (scripts/
 # export_gate.py's md_path / html_path). v1.0: they are KEYS into

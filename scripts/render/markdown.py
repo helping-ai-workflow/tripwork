@@ -5,6 +5,8 @@ math mode in a markdown preview, and a stray | cannot break the table cell.
 Generated link markup ([name](url)) is never escaped — only free text is.
 """
 import re
+from scripts.cost import parts_line
+from scripts.local_notes import GROUP_NAME, notes_of, text_of
 from scripts.render.heading import dates_line, trip_title
 from scripts.render.gmaps_links import link_markdown, dir_url, search_url
 from scripts.transfer import machine_line, move_facts, transfer_line
@@ -183,8 +185,21 @@ def _amount(n):
     return f"{n:,}"
 
 
+def local_notes_lines(doc):
+    """#52: every note as a bullet, the ones to remember first, then the rest by subject."""
+    must = [n for n in notes_of(doc) if n.get("weight") == "must"]
+    rest = [n for n in notes_of(doc) if n.get("weight") != "must"]
+    line = lambda n: f"- **{md_escape(n.get('title', ''))}**：{md_escape(text_of(n))}"
+    out = [line(n) for n in must]
+    for g, name in GROUP_NAME.items():
+        mine = [n for n in rest if str(n.get("q"))[:1] == g]
+        if mine:
+            out += ["", f"**{name}**", "", *map(line, mine)]
+    return out
+
+
 def render_markdown_page(itin, poi_map, cost=None, brief=None, legs=None, reservations=None,
-                         forecast=None):
+                         forecast=None, local_notes=None):
     """Canonical itinerary.yaml -> the full markdown deliverable page.
 
     HTML has render_html_page; until now markdown's
@@ -206,7 +221,8 @@ def render_markdown_page(itin, poi_map, cost=None, brief=None, legs=None, reserv
       ## 備案 / Contingency  (itin["contingency"])
       ## 出發前檢查清單       (reservation.visible_checklist, then ONE merged line for
                                every approximately-placed place)
-      ## 費用估算（估算非報價） (cost, when given)
+      ## 當地須知              (local-notes.yaml, when given: must first, by place)
+      ## 費用估算（估算非報價） (cost, when given; a taxi item with its split)
 
     The lodging line must never fall back to the raw id when it does not resolve —
     a hand-rolled consumer renderer once did `if not poi: return f"**宿**：{lid}"`,
@@ -312,6 +328,10 @@ def render_markdown_page(itin, poi_map, cost=None, brief=None, legs=None, reserv
             lines.append(f"- {md_escape(checklist_line(item))}")
         lines.append("")
 
+    notes = local_notes_lines(local_notes)
+    if notes:
+        lines += ["## 當地須知", "", *notes, ""]
+
     if cost:
         lines.append("## 費用估算（估算非報價）")
         lines.append("")
@@ -320,6 +340,9 @@ def render_markdown_page(itin, poi_map, cost=None, brief=None, legs=None, reserv
         for item in cost.get("line_items", []):
             category = md_escape(item.get("category", ""))
             label = md_escape(item.get("label", ""))
+            split = parts_line(item)
+            if split:
+                label += f"（{md_escape(split)}）"
             lines.append(f"| {category} | {label} | {_amount(item.get('amount', 0))} |")
         lines.append(f"| **合計** | | **{_amount(cost.get('total', 0))}** |")
         lines.append("")

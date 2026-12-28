@@ -37,6 +37,30 @@
           "fx_rate": {
             "type": "number"
           },
+          "mode": {
+            "enum": ["taxi"],
+            "description": "#52: a taxi ride's item; the gate asks for its parts."
+          },
+          "rides": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many rides of the itinerary this taxi item covers (default 1)."
+          },
+          "parts": {
+            "type": "array",
+            "description": "A taxi item's split, in the item's currency; adds up to `amount` (gate). An extra that does not apply is 0 with a note.",
+            "items": {
+              "type": "object",
+              "required": ["kind", "label", "amount"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"enum": ["meter", "fixed", "luggage", "toll", "booking", "airport", "night", "holiday", "passenger", "other"]},
+                "label": {"type": "string", "minLength": 1},
+                "amount": {"type": "number", "minimum": 0},
+                "note": {"type": "string"}
+              }
+            }
+          },
           "poi_id": {
             "type": "string",
             "description": "Lodging line items: the stop's chosen lodging id (accommodations stops[].chosen), so the reader's 旅程與費用 card can show each stay's cost (v1.1 topic 6)."

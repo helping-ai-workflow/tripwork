@@ -74,6 +74,21 @@ Gates are evaluated in strict order — Gate 0 fires before Gate 1, Gate 1 befor
   the country or the kind of shop — and never copy Google Places payment data (only
   `gmaps_place_id` may be stored).
 
+**A `gmaps_place_id` must open the place, not its building (#53).** A Places text search on a name
+plus address can return the building, the address, the road or the district: the link then opens a
+page with no reviews. Ask for `places.id`, `places.displayName`, `places.types` and
+`places.userRatingCount`, and pass `types` to `scripts/place_check.py::place_kind`:
+- `building` / `address` / `road` / `area` → do not use that id. Search again with
+  `includedType` (`lodging` for a hotel, `restaurant` for a meal — `SEARCH_TYPE`) and
+  `strictTypeFiltering: true`; if still nothing, leave `gmaps_place_id` out (a name search link is
+  better than a wrong pin).
+- No reviews at all on a hotel, restaurant, sight or shop → likely a duplicate record: look for the
+  one with reviews. A bus stop has none by nature.
+
+Record the verdict, never Google's data: `gmaps_place_check: {kind, has_reviews, as_of}`. A sight
+that is itself a street or an area adds `exempt_reason`. The gate fails a scheduled place whose id
+opens the wrong thing, warns on one with no reviews and lists ids never checked.
+
 **An address seen on Google Maps is a lead, never the source (#36).** Google's terms let
 only `gmaps_place_id` be kept from Places, so never copy its address, phone or hours into a
 record. Use what Google shows to find the same address on a non-Google page — the venue's

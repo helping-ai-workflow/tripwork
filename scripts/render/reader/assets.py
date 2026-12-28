@@ -24,7 +24,7 @@ MODE_ICON = {"walk": "footprints", "rail": "train-front", "bus": "bus", "taxi": 
              "drive": "car", "ferry": "ship", "flight": "plane", "ropeway": "cable-car"}
 SLOT_ICON = {"meal": "utensils", "visit": "map-pin", "activity": "mountain", "lodging": "bed-double"}
 ICONS_USED = tuple(sorted(set(MODE_ICON.values()) | set(SLOT_ICON.values())
-                          | {"book-open", "camera", "stamp", "list-checks", "navigation", "map", "moon", "sun"}))
+                          | {"book-open", "camera", "stamp", "list-checks", "navigation", "map", "moon", "sun", "lightbulb"}))
 
 
 @functools.lru_cache(maxsize=None)

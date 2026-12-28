@@ -28,6 +28,7 @@ SCHEMA_BY_BASENAME = {
     "calendar.yaml": "calendar.schema.json",
     "seasonal.yaml": "seasonal.schema.json",
     "transit.yaml": "transit.schema.json",
+    "local-notes.yaml": "local-notes.schema.json",
     "cost.yaml": "cost.schema.json",
     "advisory.yaml": "advisory.schema.json",
     "itinerary.yaml": "itinerary.schema.json",

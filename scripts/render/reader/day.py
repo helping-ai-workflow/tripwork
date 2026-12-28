@@ -5,7 +5,7 @@ import re
 
 from scripts import reservation
 from scripts.render.gmaps_links import maps_url
-from scripts.render.reader import month_calendar
+from scripts.render.reader import local_notes as notes_view, month_calendar
 from scripts.render.reader.assets import MODE_ICON, SLOT_ICON, icon
 from scripts.render.reader.home import _name, navb
 from scripts.render.reader.maps import DATA_IMAGE, day_points, image_class, map_card, target
@@ -351,6 +351,7 @@ def chain(ctx, i, day):
     for j, r in enumerate(rows):
         if _is_move(r):
             out.append(leg(r, legs, ctx))
+            out.append(notes_view.bar(ctx, r))
             travel += _leg_fields(r, legs)[1] or 0
             continue
         if r.get("slot") == "transfer":       # #37: a place between two moves, not a stop
@@ -367,6 +368,7 @@ def chain(ctx, i, day):
             elif gap < 0:
                 out.append(f'<div class="tight">時間偏緊：預計 {hhmm(prev_leave + travel)} 才到</div>')
         out.append(stop(ctx, i, j, r, p, ctx.local_lang))
+        out.append(notes_view.bar(ctx, r))
         pid = r.get("poi_id")
         if pid in alts and pid not in placed:
             out.extend(alternative(a, ctx.poi_map, target(i, f"s{j}")) for a in alts[pid])

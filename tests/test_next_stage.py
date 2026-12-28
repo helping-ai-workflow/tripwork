@@ -23,6 +23,7 @@ WALK = [
     ("calendar.yaml", "tripwork:calendar-check"),
     ("seasonal.yaml", "tripwork:seasonal-advisory"),
     ("transit.yaml", "tripwork:transit-detail"),
+    ("local-notes.yaml", "tripwork:local-notes"),
     ("cost.yaml", "tripwork:cost-rollup"),
     ("itinerary.yaml", "tripwork:itinerary-synthesis"),
 ]
@@ -75,6 +76,8 @@ def test_chain_missing_artifact_routes_to_producer(tmp_path):
     for name, expected in reversed(WALK):
         t, w = _full(tmp_path / name.replace(".", "_"))
         (artifact_path(t, name)).unlink()
+        if name == "local-notes.yaml":        # a finished trip is not reopened for it (#52)
+            artifact_path(t, "itinerary.yaml").unlink()
         got = _next(t, w)
         assert got["next"] == expected, f"removed {name}: {got}"
 

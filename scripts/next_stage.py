@@ -39,6 +39,7 @@ _CHAIN = [
     ("calendar.yaml", "tripwork:calendar-check", "rule 7"),
     ("seasonal.yaml", "tripwork:seasonal-advisory", "rule 8"),
     ("transit.yaml", "tripwork:transit-detail", "rule 9"),
+    ("local-notes.yaml", "tripwork:local-notes", "rule 9.5"),
     ("cost.yaml", "tripwork:cost-rollup", "rule 10"),
 ]
 
@@ -119,6 +120,8 @@ def next_stage(trip_dir, work_dir):
         p = artifact_path(t, name)
         if survey and name == "advisory.yaml":
             continue                      # v2.1.0 §10: a survey has no airline or dates to check
+        if name == "local-notes.yaml" and not p.is_file() and artifact_path(t, "itinerary.yaml").is_file():
+            continue                      # #52: a finished trip is not reopened; its next gate asks
         if not p.is_file():
             return skill, f"{rule}: no {name}"
         if name == "trip-brief.yaml" and _ready(p):

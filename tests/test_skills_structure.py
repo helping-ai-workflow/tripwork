@@ -7,7 +7,7 @@ SKILLS = pathlib.Path(__file__).resolve().parent.parent / "skills"
 EXPECTED = [
     "using-tripwork", "tripwork-orchestrator", "trip-brief", "destination-research",
     "source-verify", "routing-audit", "accommodation-research", "inter-stop-legs",
-    "calendar-check", "seasonal-advisory", "transit-detail", "cost-rollup",
+    "calendar-check", "seasonal-advisory", "transit-detail", "local-notes", "cost-rollup",
     "itinerary-synthesis", "travel-advisory", "itinerary-gate", "tripwork-export-artifact",
     "export-gate", "tripwork-workspace-shape-preflight", "record-reservation",
 ]
@@ -265,7 +265,7 @@ def test_tw037_using_tripwork_pipeline_full_order():
     block = re.search(r"```\n(.*?)```", text, re.DOTALL).group(1)
     order = ["trip-brief", "travel-advisory", "destination-research", "source-verify",
              "routing-audit", "accommodation-research", "inter-stop-legs",
-             "calendar-check", "seasonal-advisory", "transit-detail", "cost-rollup",
+             "calendar-check", "seasonal-advisory", "transit-detail", "local-notes", "cost-rollup",
              "itinerary-synthesis", "itinerary-gate", "tripwork-export-artifact", "export-gate"]
     positions = [block.find(n) for n in order]
     assert all(p >= 0 for p in positions), f"missing stages: {[n for n,p in zip(order,positions) if p<0]}"
@@ -354,7 +354,7 @@ def test_tw039_trip_brief_cache_lifecycle():
 
 _VALIDATOR_SKILLS = ["trip-brief", "destination-research", "source-verify",
                      "routing-audit", "accommodation-research", "inter-stop-legs",
-                     "calendar-check", "seasonal-advisory", "transit-detail",
+                     "calendar-check", "seasonal-advisory", "transit-detail", "local-notes",
                      "cost-rollup", "travel-advisory", "itinerary-synthesis"]
 
 def test_stage_skills_cite_validator_cli():

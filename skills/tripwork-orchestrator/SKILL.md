@@ -12,7 +12,7 @@ Coordinate the staged pipeline. This skill owns stage transitions; individual st
 Pipeline artifacts under `trips/<slug>/data/`, in stage order: `trip-brief.yaml`,
 `advisory.yaml`, `candidates.yaml`, `verified-pois.yaml`, `routing.yaml`,
 `accommodations.yaml`, `legs.yaml`, `calendar.yaml`, `seasonal.yaml`,
-`transit.yaml`, `cost.yaml`, `itinerary.yaml`. Deliverables at the top of
+`transit.yaml`, `local-notes.yaml`, `cost.yaml`, `itinerary.yaml`. Deliverables at the top of
 `trips/<slug>/`: `<stem>.md` / `<stem>.html` (`scripts/paths.py::deliverable_paths`).
 Reports and orchestrator state under `work/<slug>/`: `gate-report.yaml`,
 `export-gate-report.yaml`, `stage-state.yaml`.
@@ -83,7 +83,9 @@ Do not delete `gate-report.yaml` by hand.
 7. legs ready, no calendar.yaml -> run `tripwork:calendar-check`.
 8. calendar ready, no seasonal.yaml -> run `tripwork:seasonal-advisory`.
 9. seasonal ready, no transit.yaml -> run `tripwork:transit-detail`.
-10. transit ready, no cost.yaml -> run `tripwork:cost-rollup`.
+9.5. transit ready, no local-notes.yaml -> run `tripwork:local-notes`. A trip that already has an
+   itinerary.yaml is not reopened for it (it predates the stage); its next gate asks instead.
+10. local-notes ready, no cost.yaml -> run `tripwork:cost-rollup`.
 11. cost ready, and advisory.yaml **stale relative to trip-brief.yaml** -> re-run
     `tripwork:travel-advisory`. Staleness is an **input fingerprint** comparison
     (see Definitions): it fires when the brief's current fingerprint differs
@@ -98,7 +100,7 @@ Do not delete `gate-report.yaml` by hand.
 13. itinerary.yaml exists, and no gate-report.yaml **or itinerary.yaml newer than gate-report.yaml**
     -> run `tripwork:itinerary-gate`. gate-report.yaml must actually be
     newer than EVERY artifact `scripts/gate.py::main` reads — `GATE_INPUTS` (verified-pois /
-    trip-brief / accommodations / calendar / advisory / legs / routing / cost), not itinerary.yaml
+    trip-brief / accommodations / calendar / advisory / legs / routing / cost / local-notes and the rest), not itinerary.yaml
     alone — see **report staleness** in Definitions. A re-verify that only demotes a scheduled
     POI's `verify_status` never touches itinerary.yaml, so an itinerary-only anchor would let
     such a report stand as "complete" though the gate never saw the demotion.
@@ -112,20 +114,21 @@ Do not delete `gate-report.yaml` by hand.
 
     | # | Failure class | Route to |
     |---|---|---|
-    | 1 | chosen / required-facility lodging failures, and `rederive_lodging`'s `accommodations stop …` / `accommodations.yaml absent`; `lodging area label missing:` / `lodging source record incomplete:` | `tripwork:accommodation-research` |
+    | 1 | chosen / required-facility lodging failures, and `rederive_lodging`'s `accommodations stop …` / `accommodations.yaml absent`; `lodging area label missing:` / `lodging source record incomplete:` / `lodging map link opens …` | `tripwork:accommodation-research` |
     | 2 | `legs[…]` re-derivation failures, `legs.yaml absent`, `legs official source …` | `tripwork:inter-stop-legs` |
     | 3 | `routing hop …` re-derivation failures, `routing.yaml absent` | `tripwork:routing-audit` |
-    | 4 | `cost.total` / `cost.by_category` mismatches, `cost.yaml absent` | `tripwork:cost-rollup` |
-    | 5 | `advisory official source …` (an official source that is a search results page) | `tripwork:travel-advisory` |
-    | 6 | `calendar official source …` | `tripwork:calendar-check` |
-    | 7 | `seasonal official source …` | `tripwork:seasonal-advisory` |
-    | 8 | a scheduled POI `carries neither hours.close nor hours.no_fixed_close`; `POI source record incomplete:` | `tripwork:source-verify` |
-    | 9 | `trip-brief name invalid:` / `trip-brief headline invalid:` | `tripwork:trip-brief` |
-    | 10 | `reservation …` — a booking in `reservations.yaml` that matches no row, several rows, or a row another booking already holds | `tripwork:record-reservation` |
-    | 11 | AI-tone hits; the v1.0 reader-data classes synthesis writes (`day chain broken:`, `chain node without poi:`, `move record incomplete:`, `move rederive …`, `legacy …`, `alternative invalid:`, `day theme invalid:`, `checklist item invalid:`, `booking not in checklist:`) | `tripwork:itinerary-synthesis` |
+    | 4 | `local notes …` (an unanswered question, an unsourced `must`, more than 12), `local-notes.yaml absent` | `tripwork:local-notes` |
+    | 5 | `cost.total` / `cost.by_category` mismatches, `cost.yaml absent`, `cost taxi item …` | `tripwork:cost-rollup` |
+    | 6 | `advisory official source …` (an official source that is a search results page) | `tripwork:travel-advisory` |
+    | 7 | `calendar official source …` | `tripwork:calendar-check` |
+    | 8 | `seasonal official source …` | `tripwork:seasonal-advisory` |
+    | 9 | a scheduled POI `carries neither hours.close nor hours.no_fixed_close`; `POI source record incomplete:` / `POI map link opens …` | `tripwork:source-verify` |
+    | 10 | `trip-brief name invalid:` / `trip-brief headline invalid:` | `tripwork:trip-brief` |
+    | 11 | `reservation …` — a booking in `reservations.yaml` that matches no row, several rows, or a row another booking already holds | `tripwork:record-reservation` |
+    | 12 | AI-tone hits; the v1.0 reader-data classes synthesis writes (`day chain broken:`, `chain node without poi:`, `move record incomplete:`, `move rederive …`, `legacy …`, `alternative invalid:`, `day theme invalid:`, `checklist item invalid:`, `booking not in checklist:`) | `tripwork:itinerary-synthesis` |
     | — | everything else (no-meal / unknown-POI / non-verified / geocode / closed-day / must_do / advisory-surface / no-resolved-lodging / unrendered home leg / missing `closing_status`) | `tripwork:itinerary-synthesis` |
 
-    Row 8 is **not** a synthesis defect even though the gate reads it off an itinerary row:
+    Row 9 is **not** a synthesis defect even though the gate reads it off an itinerary row:
     `hours` lives in `verified-pois.yaml` and only source-verify writes that file. Routing it
     to synthesis made the loop non-terminating — synthesis rewrites the itinerary, the same
     rows re-fail, forever. It sits LAST among the producing-stage rows because
@@ -137,7 +140,7 @@ Do not delete `gate-report.yaml` by hand.
 15. export deliverable (md) exists, and no export-gate-report.yaml **or any of
     `EXPORT_DELIVERABLES`** (md — required by rule 14; html, compared only once it exists)
     **or any of `EXPORT_GATE_INPUTS`** (itinerary / verified-pois / accommodations /
-    verified-pois-media / trip-brief) **is newer than export-gate-report.yaml** -> run
+    verified-pois-media / trip-brief / local-notes) **is newer than export-gate-report.yaml** -> run
     `tripwork:export-gate` — see **report staleness** in Definitions.
     On `export-gate-report` status==fail, branch on `retryable`:
     - **retryable==true** (a defect in the source text — naked `$`, a kana run without

@@ -152,7 +152,8 @@ claude plugin marketplace update tripwork && claude plugin install tripwork
 - **Markdown 行程**：地點名稱本身就是 Google Maps 連結（用當地語言店名，搭車導航最準），移動列附路線導航；可以直接貼進 Notion。
 - **行前清單**：要先訂位、先辦的事（含前置天數），以及這個季節要帶的東西。
 - **出發前一週的天氣預報（選用）**：每天幾度、會不會下雨下雪，日本用氣象廳的官方預報，最多看 7 天；每天都寫明是幾點查的，下雪的日子提醒防滑、下雨的日子提醒帶雨具。
-- **住宿、城際交通、費用估算**：每個過夜鎮一家查證過的旅館；每段城際交通搭哪班車、末班車幾點、Pass 划不划算；整趟花費加總對照你的預算（都標明是估算）。
+- **當地須知**：計程車要搭哪一種、放行李要不要加錢、交通卡手機能不能用、桌上的茶是喝的還是洗碗的……每趟重新查當地的規矩和價錢，附來源和查詢日期，寫在用得到的那一站。
+- **住宿、城際交通、費用估算**：每個過夜鎮一家查證過的旅館；每段城際交通搭哪班車、末班車幾點、Pass 划不划算；整趟花費加總對照你的預算；計程車會把跳表、行李、過路費分開列（都標明是估算）。
 - **只蒐集時的清單頁**：查證過的地點一頁看完（吃的／景點分開、有評分的排前面），點開看介紹、地址、來源和導航；
   也可以請它印成表格，挑你要的欄位（例如「吃的」：營業時間、公休、評分、地圖連結）。
 - **景點照片（選用，預設不開）**：先用維基數據替這個景點登記的代表照片，找不到才去搜尋；只收授權清楚的照片（Wikimedia Commons、Openverse 等），一定標出作者與授權。你自己放進去的照片會原樣保留，不會被換掉。
@@ -334,7 +335,8 @@ flowchart TB
     LEG --> CAL["calendar-check<br/>查旅遊期間當地假日<br/>（含補假）"]
     CAL --> SEA["seasonal-advisory<br/>查季節/天氣危害<br/>（道路封閉、雪鏈、日照）"]
     SEA --> TRN["transit-detail<br/>市內交通<br/>（尖峰時段/IC卡<br/>站到景點步行）"]
-    TRN --> COST["cost-rollup<br/>加總住宿/交通/Pass<br/>+ 雜支，對照預算"]
+    TRN --> LN["local-notes<br/>當地須知<br/>（計程車加價/票卡<br/>餐桌習慣/罰款）"]
+    LN --> COST["cost-rollup<br/>加總住宿/交通/Pass<br/>+ 雜支，對照預算"]
     COST --> SYN["itinerary-synthesis<br/>排出逐日行程<br/>+ 備案 + 行前清單<br/>（閉館日不排、<br/>假期標人潮）"]
     SYN --> GATE["itinerary-gate<br/>輸出前的結構檢查<br/>+ 重算核對資料<br/>+ 語氣檢查<br/>+ 住宿查證"]
     GATE --> EXP["tripwork-export-artifact<br/>Markdown / Maps<br/>HTML"]
@@ -355,6 +357,7 @@ flowchart TB
 | **calendar-check** | 用官方來源查出旅遊期間的**當地國定假日（含補假）**，標好哪幾天人潮／店家可能受影響 |
 | **seasonal-advisory** | 查旅遊期間的**季節/天氣危害**（用官方來源：道路狀況、氣象、高山警告）：道路封閉這種會擋路的會停下來問你，雪鏈／保暖／日照短這種寫進行前清單；冬天自駕還會算每個鎮的日落時間，提醒哪段會摸黑開車要早點出發 |
 | **transit-detail** | 查市內交通的**舒適度細節**：通勤**尖峰時段**（帶長輩/行李避開人擠人；只在它適用的平日與地區提醒，週末或別的城市不會誤報）、**IC 卡**（Suica/ICOCA 等，哪買怎麼儲值）、每個景點**從車站走過去要幾分鐘**（太遠提醒改計程車）。全是提醒，不擋流程 |
+| **local-notes** | 查**當地須知**：當地人覺得理所當然、旅客到現場才知道的事——計程車分幾種、跳表以外加收什麼、票卡手機能不能用、桌上的熱茶是做什麼的、小費、會被罰錢的行為、這幾天剛改的票價。每個國家問**同一份問題清單**（`skills/local-notes/references/questions.md`），plugin 裡只有問題、沒有答案，每趟重新查；行程有搭計程車才問計程車那組。價格和規定要有真的打開過的官方頁才能列成「一定要知道」（整趟最多 12 件），查不到的會寫明查過什麼；沒查完不能匯出 |
 | **cost-rollup** | 把**大宗花費**加總給你看：住宿（每晚×**房數**×晚數）、城際交通、交通 Pass，外加你給的每日雜支估值；精算 **Pass 到底划不划算**；有設預算的話，**超出會停下來問你**（預算對照的是整趟總額：住宿＋交通＋雜支）。全部標明是估算（含查詢日期），不是精確報價 |
 | **itinerary-synthesis** | 排出逐日時段表，幫帶長輩／小孩的人把同區行程排在一起省體力；**閉館日不排該點、假期/週末標人潮並建議提早出門、過了閉店/L.O./最後入場的時段不排**；自動產生**備案**與**行前訂位清單**；每天寫 **6 個標題候選**（有畫面、有梗、押韻照台灣讀音），用「挑標題」網頁讓你挑；換車的地方寫成**轉乘點**（在哪個站、等多久、要辦什麼）；搭飛機那天往前排出「幾點要到機場」，用車程估計的**上限**檢查，趕不上會停下來問你 |
 | **itinerary-gate** | 輸出前做機械式結構檢查（餐廳、活動、景點都有對應到驗證過的地點）。**現在還會**：①把路線時間、花費、關店 buffer 這些數字**重新算一遍**，跟行程裡記錄的核對是否一致，兜不起來就擋下來 ②檢查文案**有沒有 AI 罐頭味**（例如「首選必訪」這種空話、破折號濫用）③連**住宿**的查證狀態（名字有沒有對到、座標有沒有查證來源）也一起核對，不再只查景點 ④**景點與住宿的「已驗證」是不是用現在還算數的規則判定的**——例如營業狀態只是隨口打勾、沒有查證來源與日期，就算當初有記錄，現在也會被判定過時、擋下來重新查證 ⑤為新版閱讀器把關資料：每天從住宿出發、一站接一站、最後回到住宿，每一段都要寫清楚怎麼移動、多久、多遠（估算的會用兩站座標重算一次）；每一站都必須是查證過的地點；備案要掛在它對應的那一站；每天要有一句短主題；行前清單要分好「預約／出發前確認／打包」；來源要附網站名稱與說明；住宿要有地區短名；行程要有短名與你選定的搞笑標題；機場裡的店有記「安檢前／安檢後」時，要排在過安檢的前後正確一側。另外會提醒（不擋）：轉乘等超過 15 分卻沒寫在哪等、排進行程的點從車站走過去超過你設的步行上限、同行有長輩或小孩時落在平日尖峰的電車和巴士、沒地址的點、機場和車站沒查施工公告、要取消的訂位過了期限 |
@@ -418,7 +421,7 @@ python -m pytest tests_browser
 
 **程式在哪裡**
 
-- **流水線**：`skills/` 下有 18 個 skill：16 個流水線步驟、調度中心 `tripwork-orchestrator`，以及給 agent 看的入口 `using-tripwork`。和其他 plugin 撞名的三個 skill 帶 `tripwork-` 前綴（`tripwork-orchestrator`、`tripwork-export-artifact`、`tripwork-workspace-shape-preflight`，v3.0.0 起）：pi 這類 skill 名稱不分 plugin 的工具遇到同名 skill 只會載入一個；純邏輯在 `scripts/`（都有單元測試），schema 在 `schemas/`，端到端 fixture 在 `tests/`。
+- **流水線**：`skills/` 下有 19 個 skill：17 個流水線步驟、調度中心 `tripwork-orchestrator`，以及給 agent 看的入口 `using-tripwork`。和其他 plugin 撞名的三個 skill 帶 `tripwork-` 前綴（`tripwork-orchestrator`、`tripwork-export-artifact`、`tripwork-workspace-shape-preflight`，v3.0.0 起）：pi 這類 skill 名稱不分 plugin 的工具遇到同名 skill 只會載入一個；純邏輯在 `scripts/`（都有單元測試），schema 在 `schemas/`，端到端 fixture 在 `tests/`。
 - **CLI**：所有腳本只有一個入口，在工作資料夾（有 `trips/` 的那層）執行
   `python <plugin>/scripts/tripwork.py <指令> <slug>`：`next`（印出下一站）、`verify`、`gate`、`export`、`export-gate`、
   `maps`、`photos`、`picker`、`validate`、`fingerprint`、`publish`、`deploy`、`forecast`、`migrate`；它補上 `trips/<slug>`、
@@ -431,6 +434,7 @@ python -m pytest tests_browser
 - **每日標題**：規則在 `scripts/day_titles.py`；押韻以**台灣讀音**判斷，讀教育部《國語小字典》（原檔不修改，放在 `assets/dict/moe-mini/`，由 `scripts/zhuyin.py` 讀）；挑選頁 `scripts/title_picker.py`，回覆解析 `scripts/title_picks.py`。
 - **樣式看板**：`python scripts/design_board.py board.yaml` 把要讓使用者選的樣式做成一頁離線 HTML（放在不進版控的 `.design-board/`），每張卡片標代號，按「複製選擇」得到一行文字貼回任何 AI agent；規則見 `CLAUDE.md` 的 Visual work。
 - **獨立來源的判定**：`scripts/verify.py::site_key` 用 Public Suffix List 把網址歸到同一個網站（`www.`、子網域、連接埠都算一個），快照放在 `assets/psl/`（gzip，只給程式讀）；發版時更新：`curl -sS https://publicsuffix.org/list/public_suffix_list.dat | gzip -9 -n > assets/psl/public_suffix_list.dat.gz`。搜尋引擎的結果頁由 `is_search_results_page` 擋下，不算來源也不算營業證據。
+- **地圖連結檢查**：`scripts/place_check.py` 判斷 `gmaps_place_id` 打開的是店家，還是建築物、地址、道路或行政區（後者擋下，零評論的提醒）；資料檔只記自己的判斷 `gmaps_place_check`，不存 Google 的內容。
 - **隱私**：這個 repo 不放任何真實行程；範例、測試資料、截圖都是虛構的。`tests/test_privacy.py` 會擋下工作區檔案、白名單外的圖片與 email，有工作區時也會比對每趟行程的代號、旅館、成員、住處與未來日期；規則見 `CLAUDE.md` 的 Privacy。
 - **資料夾結構**：
   ```
