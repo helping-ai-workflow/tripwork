@@ -189,6 +189,24 @@ RESERVATIONS = {"reservations": [
 ]}
 
 
+def demo_notes():
+    """當地須知 (#52), made up: what the stage writes, with placeholder sources."""
+    def note(q, title, text, place, claim, weight="must", **over):
+        hosts = ("transport.gov.example", "guide.example")
+        return {"q": q, "title": title, "text": text, "place": place, "weight": weight, "claim": claim,
+                "sources": [{"url": f"https://{h}/{q.lower()}", "site": s, "official": o, "opened": True,
+                             "checked": "2026-05-01"} for h, s, o in zip(hosts, ("示意官網", "示意指南"), (True, False))],
+                **over}
+    return {"as_of": "2026-05-01", "answers": [], "notes": [
+        note("T1", "後車門會自動開關", "站遠一點等門開，下車也不用關。", "move", "tip"),
+        note("T2", "深夜車資要加成（示意）", "晚上十點後上車，車資比白天貴。", "move", "price"),
+        note("E1", "居酒屋先上一小碟菜", "這碟要錢，算在每人的座位費裡（示意）。", "meal", "custom"),
+        note("B1", "先在手機裝好交通卡（示意）", "出發前加好卡，落地就能刷進站。", "before", "app"),
+        note("B4", "車廂裡別講電話", "先轉靜音，要講下車再講。", "move", "custom", modes=["rail"]),
+        note("D1", "垃圾要帶回飯店丟", "路上垃圾桶很少。", "general", "tip", weight="nice"),
+        note("D3", "自來水可以直接喝", "帶個水壺就好。", "general", "tip", weight="nice")]}
+
+
 # the week-before forecast (#31): made-up figures, in the shape scripts/forecast.py writes
 FORECAST = {"fetched_at": "2026-05-11T17:00+09:00", "days": [
     {"date": "2026-05-12", "tmin": 14, "tmax": 22, "weather": "晴時多雲", "pop": 10, "kind": "official",
@@ -240,7 +258,7 @@ def render(root):
     reader = root / "reader.html"
     reader.write_text(render_reader(itin, pm, brief=b, accommodations=ACC, advisory=R.ADVISORY,
                                     legs=LEGS, maps=maps, cost=COST, reservations=RESERVATIONS,
-                                    forecast=_fresh(FORECAST)), encoding="utf-8")
+                                    forecast=_fresh(FORECAST), local_notes=demo_notes()), encoding="utf-8")
     picker = root / "picker.html"
     picker.write_text(picker_page(itin, b, ACC), encoding="utf-8")
     return reader, picker, lock(root, reader)

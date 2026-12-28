@@ -289,7 +289,10 @@ def has_existence_proof(poi, today=None):
     current production caller.
     """
     place_id = (poi.get("gmaps_place_id") or "").strip()
-    if len(place_id) >= _MIN_PLACE_ID_LEN:
+    # #53: an id that opens a building or a road says the address exists, not the business
+    checked = poi.get("gmaps_place_check")
+    kind = checked.get("kind") if isinstance(checked, dict) and not checked.get("exempt_reason") else None
+    if len(place_id) >= _MIN_PLACE_ID_LEN and kind not in ("building", "address", "road", "area"):
         return True
     if any(s.get("official") for s in (poi.get("sources") or [])):
         return True

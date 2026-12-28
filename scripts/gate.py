@@ -246,7 +246,7 @@ def _flight_arrive_failures(legs):
 def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
              calendar=None, advisory=None, must_do=None,
              legs=None, routing=None, cost=None, trip_brief=None, seasonal=None,
-             reservations=None, transit=None):
+             reservations=None, transit=None, local_notes=None):
     """Return a gate-report dict: {status, checks, failures}.
 
     Args:
@@ -259,6 +259,8 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
                     one row (scripts/reservation.py::match) and its details are text-checked.
         transit:    optional transit.yaml dict; long scheduled walks and rush-hour moves
                     with an elder or child become warnings (scripts/transit.py::comfort_warnings).
+        local_notes: optional local-notes.yaml dict (scripts/local_notes.py); None is "not
+                    judged here" -- main() decides what an absent file means.
     """
     # P4: fold each stop's chosen lodging into the POI pool so a `day.lodging` /
     # lodging-row id referencing a hotel resolves natively (verified-pois win each
@@ -401,6 +403,13 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
     check_in_f = check_in_failures(itinerary, legs)                  # #23
     failures.extend(security_f + check_in_f)
 
+    # #52: 當地須知 and the taxi split it feeds; #53: what the map links open
+    from scripts import cost as cost_rules, local_notes as notes_rules, place_check
+    notes_f = notes_rules.failures(local_notes, itinerary, legs, pois) if local_notes is not None else []
+    taxi_f = cost_rules.taxi_failures(cost, local_notes)
+    place_f = place_check.place_failures(by_id, {p.get("id") for p in pois}, referenced)
+    failures.extend(notes_f + taxi_f + place_f)
+
     # TW-069 fix round 1: a `kind: home` leg's verdict is re-derived (below) and
     # its fare is summed (cost-rollup), but neither of those proves it ever
     # reached the reader — this is the mechanical form of that render-side gap.
@@ -487,6 +496,13 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
                          for d in itinerary.get("days") or [] for r in d.get("rows") or []):
         checks.append({"name": "check_in_reachable", "passed": not check_in_f})
 
+    if local_notes is not None:
+        checks.append({"name": "local_notes_complete", "passed": not notes_f})
+    if taxi_f or cost_rules.taxi_items(cost):
+        checks.append({"name": "taxi_costs_split", "passed": not taxi_f})
+    if any(by_id.get(i, {}).get("gmaps_place_check") for i in referenced):
+        checks.append({"name": "map_links_open_the_place", "passed": not place_f})
+
     report = {"status": "pass" if not failures else "fail", "checks": checks, "failures": failures}
     # v1.1 topic 7: the user's day-title picks never fail; two patterns get a word
     from scripts.transfer import (bare_transit_notices, missing_en_notices, transfer_notices,
@@ -498,13 +514,16 @@ def run_gate(pois, itinerary, accommodations=None, facility_needs=None,
                + bare_transit_notices(itinerary) + missing_en_notices(itinerary)
                + security_notices(itinerary, by_id, legs) + check_in_notices(itinerary, legs)
                + venue_notices(itinerary, by_id, trip_brief) + reservation.cancel_notices(reservations)
-               + pick_notices(itinerary))
+               + pick_notices(itinerary) + place_check.place_notices(by_id, referenced)
+               + (notes_rules.notices(local_notes, trip_brief) if local_notes is not None else []))
     if notices:
         report["notices"] = notices
     # warnings never change the status either, but say something is likely wrong (#37)
     from scripts.transit import comfort_warnings
     warnings = (transfer_warnings(itinerary) + detour_warnings(itinerary)
-                + comfort_warnings(itinerary, transit, trip_brief, by_id))
+                + comfort_warnings(itinerary, transit, trip_brief, by_id)
+                + place_check.place_warnings(by_id, referenced)
+                + (cost_rules.taxi_warnings(cost, itinerary, legs) if local_notes is not None else []))
     if warnings:
         report["warnings"] = warnings
     return report
@@ -612,6 +631,7 @@ def main(argv):
         seasonal = opt("seasonal.yaml")
         reservations = opt("reservations.yaml")
         transit = opt("transit.yaml")
+        local_notes = opt("local-notes.yaml")
     except (FileNotFoundError, KeyError, TypeError, yaml.YAMLError,
             _MalformedOptionalArtifact) as exc:
         print(f"missing/invalid required or optional artifact: {exc!r}",
@@ -632,7 +652,17 @@ def main(argv):
         seasonal=seasonal,
         reservations=reservations,
         transit=transit,
+        local_notes=local_notes,
     )
+    if local_notes is None:                               # #52: the file itself is missing
+        from scripts.local_notes import absent
+        fails, notes = absent(brief)
+        report["failures"] += fails
+        report["checks"].append({"name": "local_notes_complete", "passed": not fails})
+        if fails:
+            report["status"] = "fail"
+        if notes:
+            report["notices"] = (report.get("notices") or []) + notes
     w.mkdir(parents=True, exist_ok=True)
     report_path(w, "gate-report.yaml").write_text(
         yaml.safe_dump(report, allow_unicode=True, sort_keys=False),

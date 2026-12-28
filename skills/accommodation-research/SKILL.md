@@ -38,7 +38,8 @@ routes back here.
   hotel's own recent dated post or official page; or a phone confirmation
   recorded as `source_url: tel:<number>`). When the Places API route is used, record the
   response's `place_id` as the candidate's `gmaps_place_id` too — the hotel's map link then
-  opens the exact place. A bare hand-typed string is
+  opens the exact place. Check what the id opens (`gmaps_place_check`, the `source-verify` rule: a
+  name + address search often returns the building, which has no reviews). A bare hand-typed string is
   **self-attested and is not a signal** — `rederive_lodging` treats it exactly
   like an absent field, and `itinerary-gate` routes back here asking for the
   sourced form. A **sourced but CLOSED** value demotes the candidate to

@@ -116,7 +116,7 @@ def test_survey_complete_when_page_fresh(tmp_path):
 def _upgraded(tmp_path, searched, must_do):
     t, w = build_full_trip(tmp_path)
     for name in ("routing.yaml", "accommodations.yaml", "legs.yaml", "calendar.yaml",
-                 "seasonal.yaml", "transit.yaml", "cost.yaml", "itinerary.yaml"):
+                 "seasonal.yaml", "transit.yaml", "local-notes.yaml", "cost.yaml", "itinerary.yaml"):
         artifact_path(t, name).unlink()
     brief = trip_brief()
     brief["must_do"] = must_do

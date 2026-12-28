@@ -67,6 +67,13 @@ writes `work/<slug>/gate-report.yaml` (exit 0 pass / 1 fail).
 - `overnight_stops_have_lodging` / `required_facilities_met` (when `accommodations` passed) —
   every overnight stop has a `chosen` lodging meeting `trip-brief.facility_needs.required`.
 
+- `local_notes_complete` — every 當地須知 question the itinerary needs is answered (a taxi in the
+  plan needs the taxi group), at most 12 `must`, each with the source its claim needs. The file
+  may be absent only for a trip already over.
+- `taxi_costs_split` — a taxi's cost lists meter and extras apart and they add up.
+- `map_links_open_the_place` — no scheduled place's `gmaps_place_id` opens a building, an address, a
+  road or a district (`gmaps_place_check`).
+
 (Periodic-facility coverage is advisory and surfaced by `itinerary-synthesis`, not gated
 here. The accommodation/calendar/must_do checks run only when their input is present;
 `advisory` is the exception — it is mandatory and its absence is a gate failure.)
@@ -79,7 +86,7 @@ Write `work/<slug>/gate-report.yaml` (schema: `schemas/gate-report.schema.json`)
 
 | Field | Value |
 |---|---|
-| Input | `trips/<slug>/data/itinerary.yaml` + `trips/<slug>/data/verified-pois.yaml` + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/calendar.yaml` + `trips/<slug>/data/advisory.yaml` + `trips/<slug>/data/legs.yaml` + `trips/<slug>/data/routing.yaml` + `trips/<slug>/data/cost.yaml` + `trips/<slug>/data/seasonal.yaml` + `trips/<slug>/data/trip-brief.yaml` (must_do) + `trips/<slug>/data/reservations.yaml` (optional; every entry must match one row) + `trips/<slug>/data/transit.yaml` (optional; warnings only). |
+| Input | `trips/<slug>/data/itinerary.yaml` + `trips/<slug>/data/verified-pois.yaml` + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/calendar.yaml` + `trips/<slug>/data/advisory.yaml` + `trips/<slug>/data/legs.yaml` + `trips/<slug>/data/routing.yaml` + `trips/<slug>/data/cost.yaml` + `trips/<slug>/data/seasonal.yaml` + `trips/<slug>/data/trip-brief.yaml` (must_do) + `trips/<slug>/data/reservations.yaml` (optional; every entry must match one row) + `trips/<slug>/data/transit.yaml` (optional; warnings only) + `trips/<slug>/data/local-notes.yaml` (當地須知; may be absent only for a trip already over). |
 | Output | `work/<slug>/gate-report.yaml` (`status` pass/fail + failures). |
 | Stop condition | `status: fail` → return to the responsible upstream stage. |
 | Next stage | `tripwork:tripwork-orchestrator` (which routes to `tripwork-export-artifact` only on pass). |

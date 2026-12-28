@@ -1,6 +1,6 @@
 ---
 name: itinerary-synthesis
-description: Use when verified-pois + routing + accommodations + legs + calendar + seasonal + transit + cost + advisory are ready and a day-by-day itinerary must be produced. Produces itinerary.yaml.
+description: Use when verified-pois + routing + accommodations + legs + calendar + seasonal + transit + local-notes + cost + advisory are ready and a day-by-day itinerary must be produced. Produces itinerary.yaml.
 ---
 
 # itinerary-synthesis
@@ -140,6 +140,9 @@ Day-granularity closure (above) is not enough — a place open on the chosen day
   trip-brief.routing.max_walk_mins or 15)` is true, flag it (suggest a taxi from the station,
   or note the walk so an elder can plan).
 - Push the `ic_card` advice and any long-walk notes into the **Pre-trip checklist**.
+- `local-notes.yaml` (當地須知) is placed on the page by the renderers — on the taxi row, the meal,
+  the checklist. Use it to plan (which taxi serves the route, cash for the ferry), but never copy
+  its notes into row text or the checklist: they would show twice and go stale.
 
 ## Cost summary (reads `cost.yaml`)
 
@@ -271,7 +274,7 @@ Validate the canonical artifact: `python <plugin>/scripts/tripwork.py validate <
 
 | Field | Value |
 |---|---|
-| Input | verified-pois + routing + accommodations + legs (empty only if no inter-stop moves and no home endpoints) + calendar + seasonal + transit + cost + advisory — all nine trip artifacts, read but deliberately NOT individually tracked as `_DEPS` edges (`scripts/orchestration.py`): re-synthesis is the expensive branch, so this artifact's own freshness is decided by rule 13's report-tier check instead of a research-tier content diff — see `deps_stale`'s docstring. |
+| Input | verified-pois + routing + accommodations + legs (empty only if no inter-stop moves and no home endpoints) + calendar + seasonal + transit + local-notes + cost + advisory — all ten trip artifacts, read but deliberately NOT individually tracked as `_DEPS` edges (`scripts/orchestration.py`): re-synthesis is the expensive branch, so this artifact's own freshness is decided by rule 13's report-tier check instead of a research-tier content diff — see `deps_stale`'s docstring. |
 | Output | `trips/<slug>/data/itinerary.yaml` (canonical). |
 | Stop condition | A `must_do` theme has no verified POI to cover it (`must_do_uncovered`), is closed on every feasible trip day (`must_do_closed_every_day`), or cannot fit before its last order/entry on any feasible slot (`must_do_after_last_call`); a booking whose **lead-time missed** (`lead_time_missed`); or a travel-day move that re-checks `missed_last_service` at its now-known departure; or the trip to the airport cannot arrive by the time to be there for a flight (`check_in_missed`) → ask user. Six title candidates a day are written (`day_title_pick`) → give the user the title picker (`scripts/title_picker.py`) and apply their reply (`scripts/title_picks.py`). |
 | Next stage | `tripwork:tripwork-orchestrator`. |

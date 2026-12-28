@@ -1,8 +1,10 @@
 """The mobile home (N1) and its sub-screens (spec §6.1); 交通 / 餐廳 live in bookings.py."""
 import datetime
+import re
 
 from scripts.checklist import KINDS
 from scripts import reservation
+from scripts.local_notes import checklist_items as notes_checklist, notes_of
 from scripts.render.centroid import merged_note
 from scripts.render.gmaps_links import maps_url
 from scripts.render.heading import dates_line, trip_title
@@ -103,6 +105,9 @@ def home(ctx):
              ("pg-meals", "utensils", "餐廳", tile_note(ctx, "meal")),
              ("pg-advisory", "stamp", "出入境規定", f"{len(ctx.advisory_items)} 項"),
              ("pg-checklist", "list-checks", "行前清單", f"{len(checklist_items(ctx))} 項")]
+    n_notes = len(notes_of(getattr(ctx, "local_notes", None)))
+    if n_notes:      # #52
+        tiles.insert(4, ("pg-notes", "lightbulb", "當地須知", f"{n_notes} 件"))
     # v1.1 topic 6: the month card is its own panel -- the desktop's big calendar, zoomed
     # x1.9, each day's theme on its stamp ring; the phone keeps its order (theme.py)
     rings = [d.get("theme") or d.get("label") or "" for d in ctx.days]
@@ -110,7 +115,9 @@ def home(ctx):
     day_tapes = tapes.day_tapes(title, ctx.dates[0], [c for _, c in ctx.areas]) if ctx.dates else None
     # W1 (the user's pick): two-digit counts pushed the phone's third bar to a row of its own, so
     # the phone says 出入境 / 待辦; the desktop and the screens' own titles keep the full names
-    short = {"pg-advisory": "出入境", "pg-checklist": "待辦"}
+    short = {"pg-advisory": "出入境", "pg-checklist": "待辦", "pg-notes": "須知"}
+    if n_notes:
+        tiles = [(pg, ic, t, re.sub(r"^(\d+) (.)$", r'\1<i class="u"> \2</i>', n)) for pg, ic, t, n in tiles]
     tiles_html = "".join(f'<label class="tile" for="{pg}">{icon(ic)}<b>'
                          + (f'<span class="tnl">{t}</span><span class="tns">{short[pg]}</span>' if pg in short else t)
                          + f'</b><small>{n}</small></label>'
@@ -118,7 +125,7 @@ def home(ctx):
     return (f'<section class="page home" data-pg="home"><div class="hwrap"><div class="hside">'
             f'<div class="ttl"><h1 class="headline">{esc(title)}</h1>'
             f'<p class="dates">{_dates(ctx)}</p></div>'
-            f'<div class="tiles">{tiles_html}</div>{trip_card(ctx)}</div>'
+            f'<div class="tiles{" six" if n_notes else ""}">{tiles_html}</div>{trip_card(ctx)}</div>'
             f'<div class="hcal">{month_calendar.months(ctx.dates, ctx.areas, rings, day_tapes)}</div></div></section>')
 
 
@@ -176,6 +183,7 @@ def checklist_items(ctx):
     every renderer carries, folded so ten small restaurants are not ten copies of it."""
     items = reservation.visible_checklist({"days": ctx.days, "checklist": ctx.checklist},
                                           ctx.legs, ctx.reservations, ctx.poi_map)
+    items = items + notes_checklist(getattr(ctx, "local_notes", None))      # #52: to do before leaving
     note = merged_note({"days": ctx.days}, ctx.poi_map)
     return items + ([note] if note else [])
 

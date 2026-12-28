@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.3.0 — 當地須知: what a traveller only finds out on the spot
+
+### Added
+
+- **`local-notes` stage** (#52), between `transit-detail` and `cost-rollup`: one question list for
+  every country (`skills/local-notes/references/questions.md`, 31 questions), answered per trip in
+  `local-notes.yaml`. The plugin ships no answers. Taxi, public transport, meal, lodging and visit
+  questions are needed when the itinerary has that action; money, daily life, changes around the
+  dates and two open questions always. Each ends as `found`, `same` or `not_found`.
+- The itinerary gate checks it (`local_notes_complete`): unanswered questions, a `must` price /
+  rule / fine / app without an opened official page, a custom without two independent sites, more
+  than 12 `must`, a plug that differs from home without a packing note for the pre-trip
+  checklist. Answers older than 30 days at departure are a notice.
+- **Taxi costs split** (#52): a taxi's cost item has `mode: taxi` and `parts` (meter or fixed fare,
+  luggage, tolls, booking ...). The parts add up, and every extra the notes found is counted or 0
+  with a reason (`taxi_costs_split`). Taxi rides missing from the estimate are a warning.
+- **What a map link opens** (#53): `gmaps_place_check` records whether a place id opens the place or
+  its building, address, road or district. The latter fails the gate
+  (`map_links_open_the_place`); a place with no reviews is a warning, a bus stop is exempt.
+- **On the page:** a 須知 bar under the ride, meal, visit or check-in that needs it (each once per
+  trip, a taxi's on the first ride of every day; never on the rides at home, before the first
+  flight or after the last); a 當地須知 tile and screen with the notes to remember first;
+  what to do before leaving also joins the pre-trip checklist. The markdown has a 當地須知 section.
+
+### Migration
+
+- A finished trip is not reopened. The next time an upcoming trip is gated, it is sent to
+  `local-notes` first; a trip already over only gets a notice.
+- A place id with no `gmaps_place_check` is a notice; look it up again asking for `types` and
+  `userRatingCount`.
+
+### Tests
+
+- `tests/test_e2e_v330_local_notes.py` takes one trip with all three defects through the gate,
+  export and export-gate; `tests_browser/test_reader_local_notes.py` checks the page in both engines.
+
+Tests: 2543 passed with the corpus and a consumer workspace present; CI has no workspace and skips
+the check that needs one. The browser suite runs apart.
+
 ## 3.2.1 — opening a stop always gets there, and the calendar never stays half open
 
 ### Fixed

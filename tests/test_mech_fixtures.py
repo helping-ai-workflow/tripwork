@@ -7,7 +7,7 @@ from scripts.paths import artifact_path, deliverable_paths, report_path, work_di
 
 ARTIFACTS = ["trip-brief.yaml", "advisory.yaml", "candidates.yaml",
              "verified-pois.yaml", "routing.yaml", "accommodations.yaml",
-             "legs.yaml", "calendar.yaml", "seasonal.yaml", "transit.yaml",
+             "legs.yaml", "calendar.yaml", "seasonal.yaml", "transit.yaml", "local-notes.yaml",
              "cost.yaml", "itinerary.yaml"]
 
 

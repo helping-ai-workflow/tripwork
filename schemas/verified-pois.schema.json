@@ -258,6 +258,18 @@
             },
             "additionalProperties": false
           },
+          "gmaps_place_check": {
+            "type": "object",
+            "description": "#53: what gmaps_place_id opens, as this plugin's own verdict (scripts/place_check.py::place_kind over the Places response's types), never Google's data. building / address / road / area fails the gate; exempt_reason is for a sight that is itself a street or an area.",
+            "required": ["kind", "has_reviews", "as_of"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"enum": ["place", "stop", "building", "address", "road", "area", "unknown"]},
+              "has_reviews": {"type": "boolean"},
+              "as_of": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "exempt_reason": {"type": "string", "minLength": 1}
+            }
+          },
           "gmaps_place_id": {
             "type": "string",
             "description": "Google Maps place_id; deep-links maps_url to the canonical place. May be re-emitted by source-verify so it survives re-verify on the canonical row."

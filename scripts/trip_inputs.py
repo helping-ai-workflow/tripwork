@@ -46,5 +46,6 @@ def trip_inputs(trip_dir):
               "advisory": _load(trip_dir, "advisory.yaml"), "legs": _load(trip_dir, "legs.yaml"),
               "maps": _load(trip_dir, "day-maps.yaml"), "cost": _load(trip_dir, "cost.yaml"),
               "reservations": _load(trip_dir, "reservations.yaml"),
-              "forecast": _load(trip_dir, "forecast.yaml")}
+              "forecast": _load(trip_dir, "forecast.yaml"),
+              "local_notes": _load(trip_dir, "local-notes.yaml")}
     return itin, poi_map, kwargs, len((media or {}).get("media") or {})

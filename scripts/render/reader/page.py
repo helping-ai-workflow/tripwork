@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 from scripts import reservation
 from scripts.render.heading import trip_title
-from scripts.render.reader import month_calendar, tapes
+from scripts.render.reader import local_notes as notes_view, month_calendar, tapes
 from scripts.render.reader.assets import ICON_DIR, _FONTS, font_faces, icon
 from scripts.render.reader.centre import CENTRE_JS
 from scripts.render.reader.publish import PUBLISH_JS
@@ -82,12 +82,15 @@ def _nav_css(pages):
 
 
 def render_reader(itinerary, poi_map, *, brief=None, accommodations=None, advisory=None, legs=None,
-                  maps=None, cost=None, reservations=None, forecast=None, build="check"):
+                  maps=None, cost=None, reservations=None, forecast=None, local_notes=None,
+                  build="check"):
     if build not in ("check", "publish"):
         raise ValueError(f"unknown build: {build!r}")
     ctx = _context(itinerary or {}, poi_map, brief, accommodations, advisory, legs, maps, cost, reservations)
     ctx.forecast = forecast if isinstance(forecast, dict) else None      # #31
-    pages = (["home", "lodging", "transport", "meals", "advisory", "checklist"]
+    ctx.local_notes = local_notes if isinstance(local_notes, dict) else None      # #52
+    ctx.ln_plan = notes_view.plan(ctx)
+    pages = (["home", "lodging", "transport", "meals", "advisory", *(["notes"] if notes_view.count(ctx) else []), "checklist"]
              + [f"d{i}" for i in range(1, len(ctx.days) + 1)])
     # each day has a second radio, pg-dNf: the day opened with its small calendar put away --
     # the phone's stepper takes it once the calendar is mostly away (H1c2, theme.py), so a
@@ -97,7 +100,7 @@ def render_reader(itinerary, poi_map, *, brief=None, accommodations=None, adviso
                      for p in pages)
     body = (f'<input autocomplete="off" type="checkbox" id="theme">{radios}'
             f'{home(ctx)}{lodging_screen(ctx)}{transport_screen(ctx)}{meals_screen(ctx)}'
-            f'{advisory_screen(ctx)}{checklist_screen(ctx)}'
+            f'{advisory_screen(ctx)}{notes_view.screen(ctx) if notes_view.count(ctx) else ""}{checklist_screen(ctx)}'
             f'{"".join(day_page(ctx, i) for i in range(1, len(ctx.days) + 1))}'
             f'<label class="bubble" for="theme" aria-label="切換深色／淺色">'
             f'<span class="moon">{icon("moon")}</span><span class="sun">{icon("sun")}</span></label>')
@@ -105,7 +108,7 @@ def render_reader(itinerary, poi_map, *, brief=None, accommodations=None, adviso
     title = trip_title(ctx.brief, itinerary)
     maps_css = "".join(map_nav_css(ctx, i, d) for i, d in enumerate(ctx.days, start=1))
     images = "".join(f'.{cls}{{background-image:url("{data}")}}' for data, cls in ctx.map_images.items())
-    css = font_faces("".join(sorted(set(text)))) + CSS + tapes.css() + _nav_css(pages) + maps_css + images
+    css = font_faces("".join(sorted(set(text)))) + CSS + notes_view.CSS + tapes.css() + _nav_css(pages) + maps_css + images
     return ('<!doctype html>' + licence_notice() + '<html lang="zh-Hant"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{esc(title)}</title><style>{css}</style></head><body>{body}'

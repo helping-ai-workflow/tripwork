@@ -18,7 +18,7 @@ from scripts.paths import artifact_path, deliverable_paths, report_path, work_di
 from tests.mech_fixtures import (SLUG, build_full_trip, write_artifact,
                                  trip_brief, advisory, candidates,
                                  verified_pois, routing, accommodations,
-                                 legs, calendar, seasonal, transit, cost,
+                                 legs, calendar, seasonal, transit, local_notes, cost,
                                  itinerary, MD_DELIVERABLE, HTML_DELIVERABLE)
 from tests.cli_helpers import run_main
 
@@ -37,7 +37,8 @@ EXPECTED_WALK = [
     ("legs.yaml", "tripwork:calendar-check"),
     ("calendar.yaml", "tripwork:seasonal-advisory"),
     ("seasonal.yaml", "tripwork:transit-detail"),
-    ("transit.yaml", "tripwork:cost-rollup"),
+    ("transit.yaml", "tripwork:local-notes"),
+    ("local-notes.yaml", "tripwork:cost-rollup"),
     ("cost.yaml", "tripwork:itinerary-synthesis"),
     ("itinerary.yaml", "tripwork:itinerary-gate"),
     ("gate", "tripwork:tripwork-export-artifact"),
@@ -49,7 +50,7 @@ DOCS = {"trip-brief.yaml": trip_brief, "advisory.yaml": advisory,
         "candidates.yaml": candidates, "verified-pois.yaml": verified_pois,
         "routing.yaml": routing, "accommodations.yaml": accommodations,
         "legs.yaml": legs, "calendar.yaml": calendar, "seasonal.yaml": seasonal,
-        "transit.yaml": transit, "cost.yaml": cost, "itinerary.yaml": itinerary}
+        "transit.yaml": transit, "local-notes.yaml": local_notes, "cost.yaml": cost, "itinerary.yaml": itinerary}
 
 
 def _cli(script, *args):

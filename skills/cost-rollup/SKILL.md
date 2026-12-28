@@ -29,6 +29,14 @@ computes. It is NOT lodging-only. `over_budget` compares the grand total against
   should be a leg: a line item carries no `sources` requirement and never reaches
   `classify_leg`, so a 6-hour drive entered that way is both unsourced and unchecked for
   feasibility.
+- Taxis: a fare estimate is the meter only, and the bill is not. A taxi ride's line item carries
+  `mode: taxi` and `parts[]` — `meter` (or `fixed`) plus **one part per extra in
+  `local-notes.yaml`'s `extras[]`** (luggage per piece for the bags this group really has, tolls,
+  booking, airport, night …) — adding up to `amount`, in the primary currency. An extra that does
+  not apply to this ride stays, as 0 with a `note` saying why. One item may cover several rides
+  (`rides`). A ride in the traveller's own country (to the home airport) is its own item with
+  `at_home: true`: the notes' extras are not charged there. After synthesis the gate warns when the itinerary takes more taxis than the
+  estimate counts: add them here.
 - Incidental: `trip-brief.daily_incidental.amount × days` (a user-supplied allowance,
   honestly an estimate).
 
@@ -66,7 +74,7 @@ a best-effort (possibly empty) `cost.yaml`. Then validate it:
 
 | Field | Value |
 |---|---|
-| Input | `trips/<slug>/data/trip-brief.yaml` (budget, daily_incidental, home_currency, dates) + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/legs.yaml`. |
+| Input | `trips/<slug>/data/trip-brief.yaml` (budget, daily_incidental, home_currency, dates) + `trips/<slug>/data/accommodations.yaml` + `trips/<slug>/data/legs.yaml` + `trips/<slug>/data/local-notes.yaml` (taxi `extras`). |
 | Output | `trips/<slug>/data/cost.yaml` (line items + total + budget compare + pass break-even). |
 | Stop condition | The estimated total exceeds a set `budget` (`over_budget`) → ask user. |
 | Next stage | `tripwork:tripwork-orchestrator`. |

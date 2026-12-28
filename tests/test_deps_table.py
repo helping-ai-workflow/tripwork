@@ -65,7 +65,7 @@ def test_deps_rows_match_the_producing_skills_input_rows():
               "verified-pois.yaml": "source-verify", "routing.yaml": "routing-audit",
               "accommodations.yaml": "accommodation-research", "legs.yaml": "inter-stop-legs",
               "calendar.yaml": "calendar-check", "seasonal.yaml": "seasonal-advisory",
-              "transit.yaml": "transit-detail", "cost.yaml": "cost-rollup",
+              "transit.yaml": "transit-detail", "local-notes.yaml": "local-notes", "cost.yaml": "cost-rollup",
               "itinerary.yaml": "itinerary-synthesis"}
     for artifact, skill in owners.items():
         assert set(_DEPS.get(artifact, {})) == _declared_inputs(skill), artifact
@@ -90,7 +90,7 @@ def test_every_skill_with_an_input_row_is_covered():
             "verified-pois.yaml": "source-verify", "routing.yaml": "routing-audit",
             "accommodations.yaml": "accommodation-research", "legs.yaml": "inter-stop-legs",
             "calendar.yaml": "calendar-check", "seasonal.yaml": "seasonal-advisory",
-            "transit.yaml": "transit-detail", "cost.yaml": "cost-rollup",
+            "transit.yaml": "transit-detail", "local-notes.yaml": "local-notes", "cost.yaml": "cost-rollup",
             "itinerary.yaml": "itinerary-synthesis"}.items() if s == skill]
         assert produced and produced[0] in known, skill
 

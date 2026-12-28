@@ -290,6 +290,11 @@ def transit():
     return {"peak_windows": [], "walks": []}
 
 
+def local_notes():
+    from tests.local_notes_fixture import local_notes as made_up
+    return made_up()
+
+
 def cost():
     return {"currency": "JPY", "line_items": [], "total": 0,
             "as_of": "2026-07-06", "estimate_note": "estimate"}
@@ -392,7 +397,7 @@ def build_full_trip(root, slug=SLUG):
                       ("routing.yaml", routing()), ("accommodations.yaml", accommodations()),
                       ("legs.yaml", legs()), ("calendar.yaml", calendar()),
                       ("seasonal.yaml", seasonal()), ("transit.yaml", transit()),
-                      ("cost.yaml", cost()), ("itinerary.yaml", itinerary())):
+                      ("local-notes.yaml", local_notes()), ("cost.yaml", cost()), ("itinerary.yaml", itinerary())):
         write_artifact(artifact_path(t, name), doc)
     paths = deliverable_paths(t, trip_brief())
     paths["md"].write_text(MD_DELIVERABLE, encoding="utf-8")
