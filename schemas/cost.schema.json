@@ -41,6 +41,10 @@
             "enum": ["taxi"],
             "description": "#52: a taxi ride's item; the gate asks for its parts."
           },
+          "at_home": {
+            "type": "boolean",
+            "description": "A taxi ride in the traveller's own country (to or from the home airport): it owes none of the destination's extras."
+          },
           "rides": {
             "type": "integer",
             "minimum": 1,

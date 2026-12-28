@@ -34,7 +34,8 @@ computes. It is NOT lodging-only. `over_budget` compares the grand total against
   `local-notes.yaml`'s `extras[]`** (luggage per piece for the bags this group really has, tolls,
   booking, airport, night …) — adding up to `amount`, in the primary currency. An extra that does
   not apply to this ride stays, as 0 with a `note` saying why. One item may cover several rides
-  (`rides`). After synthesis the gate warns when the itinerary takes more taxis than the
+  (`rides`). A ride in the traveller's own country (to the home airport) is its own item with
+  `at_home: true`: the notes' extras are not charged there. After synthesis the gate warns when the itinerary takes more taxis than the
   estimate counts: add them here.
 - Incidental: `trip-brief.daily_incidental.amount × days` (a user-supplied allowance,
   honestly an estimate).

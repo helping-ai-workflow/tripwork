@@ -41,12 +41,15 @@ def row_mode(row, legs=None):
 
 def rows_away(itinerary, legs=None):
     """[(day index, row)] at the destination: what comes before the first day's first flight,
-    and after the last day's last one, happens at home, where nothing needs explaining."""
+    and after the flight home, happens at home, where nothing needs explaining. The flight home
+    is the last one, when it is on the last day or only moves follow it (it flew overnight)."""
     days = (itinerary or {}).get("days") or []
     rows = [(i, r) for i, d in enumerate(days) for r in _dicts(d.get("rows"))]
     flights = [k for k, (_i, r) in enumerate(rows) if r.get("slot") == "move" and row_mode(r, legs) == "flight"]
     out_at = next((k for k in flights if rows[k][0] == 0), None)
-    back_at = next((k for k in reversed(flights) if rows[k][0] == len(days) - 1 and k != out_at), None)
+    last = flights[-1] if flights and flights[-1] != out_at else None
+    back_at = last if last is not None and (rows[last][0] == len(days) - 1 or all(
+        r.get("slot") == "move" for _i, r in rows[last:])) else None
     return rows[(out_at + 1 if out_at is not None else 0):back_at]
 
 

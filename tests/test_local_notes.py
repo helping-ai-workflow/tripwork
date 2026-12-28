@@ -297,3 +297,13 @@ def test_a_taxi_note_comes_back_every_day_on_the_first_ride_only():
     days = [{"date": d, "rows": [dict(TAXI), dict(TAXI)]} for d in ("2026-08-01", "2026-08-02")]
     marked = plan(SimpleNamespace(days=days, legs=None, local_notes=local_notes([note()])))
     assert [[id(r) in marked for r in d["rows"]] for d in days] == [[True, False], [True, False]]
+
+
+def test_an_overnight_flight_home_leaves_the_last_days_taxi_at_home():
+    days = [{"date": "2026-08-01", "rows": [dict(FLIGHT), dict(TAXI, text="當地")]},
+            {"date": "2026-08-02", "rows": [{"slot": "visit"}, dict(FLIGHT)]},
+            {"date": "2026-08-03", "rows": [dict(TAXI, text="家")]}]
+    taxis = lambda: [r["text"] for _d, r in L.rows_away({"days": days}) if r.get("mode") == "taxi"]
+    assert taxis() == ["當地"]
+    days[2]["rows"].append({"slot": "visit"})          # a flight between two places abroad
+    assert taxis() == ["當地", "家"]

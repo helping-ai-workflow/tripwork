@@ -73,3 +73,20 @@ def test_the_markdown_page_shows_the_split():
     pois, it = build_gate_inputs()
     page = render_markdown_page(it, {p["id"]: p for p in pois}, cost(item()))
     assert "跳錶 200、行李 1 件 6、隧道 25" in page
+
+
+def test_a_ride_at_home_owes_no_local_extras_and_covers_no_ride_abroad():
+    home = item(parts=[{"kind": "meter", "label": "跳錶", "amount": 266}], amount=266, at_home=True)
+    assert taxi_failures(cost(home), NOTES) == []
+    assert taxi_failures(cost(dict(home, amount=300)), NOTES)          # its parts still add up
+    trip = {"days": [{"date": "2026-08-01", "rows": [{"slot": "move", "mode": "taxi"}]}]}
+    assert taxi_warnings(cost(home), trip)
+    assert taxi_warnings(cost(home, item()), trip) == []
+
+
+def test_the_schema_takes_a_ride_at_home():
+    import json
+    import pathlib
+    import jsonschema
+    schema = json.loads((pathlib.Path(__file__).parent.parent / "schemas/cost.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(item(at_home=True), schema["properties"]["line_items"]["items"])

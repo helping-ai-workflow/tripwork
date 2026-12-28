@@ -92,7 +92,7 @@ def taxi_failures(cost, local_notes=None):
     fine amount when `note` says why. Items are named by index, never by label: these lines
     are routed by substring (scripts/orchestration.py::_ROUTES)."""
     from scripts.local_notes import extras
-    out, wanted = [], sorted(extras(local_notes))
+    out, abroad = [], sorted(extras(local_notes))
     if local_notes is not None:             # a trip older than the notes keeps its plain items
         for i, li in enumerate((cost or {}).get("line_items") or []):
             if isinstance(li, dict) and li.get("mode") != "taxi" and any(
@@ -109,7 +109,7 @@ def taxi_failures(cost, local_notes=None):
             out.append(f"cost taxi item {i} amount {li.get('amount')} but its parts add up to {total}")
         if not {"meter", "fixed"} & set(kinds):
             out.append(f"cost taxi item {i} has no meter or fixed part")
-        for k in wanted:
+        for k in [] if li.get("at_home") else abroad:      # at home the notes do not apply
             if k not in kinds:
                 out.append(f"cost taxi item {i} leaves out {k}, which the local research says is charged")
             elif not _num(kinds[k].get("amount")) and not kinds[k].get("note"):
@@ -124,7 +124,7 @@ def taxi_warnings(cost, itinerary, legs=None):
         return []
     rides = sum(1 for _d, r in rows_away(itinerary, legs)
                 if r.get("slot") == "move" and row_mode(r, legs) == "taxi")
-    counted = sum(li.get("rides") or 1 for _i, li in taxi_items(cost))
+    counted = sum(li.get("rides") or 1 for _i, li in taxi_items(cost) if not li.get("at_home"))
     return [f"{rides} taxi rides in the itinerary, {counted} in the cost estimate -- add the rest, "
             "split into meter and extras"] if rides > counted else []
 

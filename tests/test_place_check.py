@@ -62,3 +62,11 @@ def test_an_unchecked_place_id_is_a_notice():
 def test_a_buildings_place_id_does_not_prove_the_business_exists():
     assert has_existence_proof({"gmaps_place_id": PID})
     assert not has_existence_proof({"gmaps_place_id": PID, "gmaps_place_check": check("building")})
+
+
+@pytest.mark.parametrize("kind", ["road", "area"])
+def test_a_sight_that_is_a_street_keeps_its_proof_when_exempt(kind):
+    poi = {"gmaps_place_id": PID, "gmaps_place_check": check(kind)}
+    assert not has_existence_proof(poi)
+    poi["gmaps_place_check"]["exempt_reason"] = "這條街本身就是景點"
+    assert has_existence_proof(poi)

@@ -35,7 +35,7 @@
 - `tests/test_e2e_v330_local_notes.py` takes one trip with all three defects through the gate,
   export and export-gate; `tests_browser/test_reader_local_notes.py` checks the page in both engines.
 
-Tests: 2537 passed with the corpus and a consumer workspace present; CI has no workspace and skips
+Tests: 2542 passed with the corpus and a consumer workspace present; CI has no workspace and skips
 the check that needs one. The browser suite runs apart.
 
 ## 3.2.1 — opening a stop always gets there, and the calendar never stays half open

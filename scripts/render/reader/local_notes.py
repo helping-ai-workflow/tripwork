@@ -3,6 +3,7 @@ them. What is shown where comes from scripts/local_notes.py; this module draws i
 from scripts.local_notes import GROUP_NAME, notes_for, notes_of, row_mode, rows_away, text_of
 from scripts.render.reader.text import esc
 
+
 def plan(ctx):
     """{id(row): notes} -- where each situation's must notes stand: the first time the trip
     meets it, and for a taxi (it costs money every time) the first ride of each day."""
