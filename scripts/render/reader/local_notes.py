@@ -47,7 +47,7 @@ def bar(ctx, row):
     items = "".join(f'<li><b>{esc(n["title"])}</b>{esc(text_of(n))}</li>' for n in notes)
     more = f'<small>等 {len(notes)} 件</small>' if len(notes) > 1 else ""
     return (f'<details class="kn"><summary><span class="ki" aria-hidden="true">!</span>'
-            f'<span class="kt"><b>須知</b>{esc(notes[0]["title"])}</span>{more}<span class="cv"></span></summary>'
+            f'<span class="kt"><b>須知</b><i>{esc(notes[0]["title"])}</i></span>{more}<span class="cv"></span></summary>'
             f'<ul>{items}</ul></details>')
 
 
@@ -83,13 +83,14 @@ CSS = """
 .kn summary{position:relative;display:flex;align-items:center;gap:8px;padding:6px 34px 6px 8px;list-style:none;cursor:pointer}
 .kn summary::-webkit-details-marker{display:none}
 .ki{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--a);color:var(--card);font:700 13px var(--f-round)}
-.kt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kt b{color:var(--a);margin-right:6px;font-family:var(--f-round)}
+/* the bundled face alone sets the line, so the words sit alike whatever system font the title gets */
+.kt{font-family:var(--f-round);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kt b{color:var(--a);margin-right:6px}.kt i{font:normal 13px/0 var(--f-body)}
 .kn summary small{flex:none;margin-left:auto;font-size:12px;color:var(--mut)}
 .kn ul{list-style:none;margin:0;padding:0 12px 10px 38px}.kn li{overflow-wrap:anywhere}.kn li+li{margin-top:8px}
 .kn li b{display:block;font:700 14px/1.5 var(--f-round)}
 .tile .u{font-style:normal}
 /* WebKit (the iPhone) sets the words 1.3 px low; four tiles in the phone's second row: their counts go without the unit */
-@media (max-width:1023px){.kt{position:relative;top:-.4px}.tiles.six .tile:not([for=pg-transport],[for=pg-meals]) .u{display:none}}
+@media (max-width:1023px){.kt{position:relative;top:-.7px}.tiles.six .tile:not([for=pg-transport],[for=pg-meals]) .u{display:none}}
 @media (max-width:374px){.tiles.six{column-gap:5px}.tiles.six .tile:not([for=pg-transport],[for=pg-meals]){gap:2px;padding:0 4px 2px}
 .tiles.six .tile:not([for=pg-transport],[for=pg-meals]) .lu{width:16px;height:16px}}
 .page.sub .ci .lnk small{color:var(--mut);font-size:12px}

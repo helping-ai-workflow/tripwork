@@ -204,7 +204,7 @@ def demo_notes():
         note("B1", "先在手機裝好交通卡（示意）", "出發前加好卡，落地就能刷進站。", "before", "app"),
         note("B4", "車廂裡別講電話", "先轉靜音，要講下車再講。", "move", "custom", modes=["rail"]),
         note("D1", "垃圾要帶回飯店丟", "路上垃圾桶很少。", "general", "tip", weight="nice"),
-        note("D2", "插座是兩孔扁插", "和台灣一樣，不用轉接頭。", "general", "tip", weight="nice")]}
+        note("D3", "自來水可以直接喝", "帶個水壺就好。", "general", "tip", weight="nice")]}
 
 
 # the week-before forecast (#31): made-up figures, in the shape scripts/forecast.py writes

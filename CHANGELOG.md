@@ -5,13 +5,14 @@
 ### Added
 
 - **`local-notes` stage** (#52), between `transit-detail` and `cost-rollup`: one question list for
-  every country (`skills/local-notes/references/questions.md`, 30 questions), answered per trip in
+  every country (`skills/local-notes/references/questions.md`, 31 questions), answered per trip in
   `local-notes.yaml`. The plugin ships no answers. Taxi, public transport, meal, lodging and visit
   questions are needed when the itinerary has that action; money, daily life, changes around the
   dates and two open questions always. Each ends as `found`, `same` or `not_found`.
 - The itinerary gate checks it (`local_notes_complete`): unanswered questions, a `must` price /
   rule / fine / app without an opened official page, a custom without two independent sites, more
-  than 12 `must`. Answers older than 30 days at departure are a notice.
+  than 12 `must`, a plug that differs from home without a packing note for the pre-trip
+  checklist. Answers older than 30 days at departure are a notice.
 - **Taxi costs split** (#52): a taxi's cost item has `mode: taxi` and `parts` (meter or fixed fare,
   luggage, tolls, booking ...). The parts add up, and every extra the notes found is counted or 0
   with a reason (`taxi_costs_split`). Taxi rides missing from the estimate are a warning.
@@ -35,7 +36,7 @@
 - `tests/test_e2e_v330_local_notes.py` takes one trip with all three defects through the gate,
   export and export-gate; `tests_browser/test_reader_local_notes.py` checks the page in both engines.
 
-Tests: 2542 passed with the corpus and a consumer workspace present; CI has no workspace and skips
+Tests: 2543 passed with the corpus and a consumer workspace present; CI has no workspace and skips
 the check that needs one. The browser suite runs apart.
 
 ## 3.2.1 — opening a stop always gets there, and the calendar never stays half open

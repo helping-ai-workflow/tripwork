@@ -13,12 +13,14 @@ from scripts.verify import is_search_results_page, site_key
 # This is a literal because the question list is prose; tests/test_local_notes.py compares
 # it with the ids in references/questions.md.
 QUESTIONS = ("T1", "T2", "T3", "T4", "T5", "B1", "B2", "B3", "B4", "B5", "E1", "E2", "E3",
-             "M1", "M2", "M3", "M4", "S1", "S2", "V1", "V2", "D1", "D2", "D3", "D4", "D5",
+             "M1", "M2", "M3", "M4", "S1", "S2", "V1", "V2", "D1", "D2", "D3", "D4", "D5", "D6",
              "N1", "N2", "X1", "X2")
 GROUP_NAME = {"T": "搭計程車", "B": "大眾運輸", "E": "餐廳", "M": "付錢", "S": "住宿", "V": "參觀",
               "D": "日常", "N": "這幾天才有的事", "X": "其他"}
 ALWAYS = frozenset("MDNX")
 MUST_CAP = 12
+# found = the traveller has to pack something: only the pre-trip checklist is in time
+PACK = ("D6",)
 STALE_DAYS = 30
 PUBLIC_TRANSPORT = ("rail", "bus", "ferry", "ropeway")
 MODES_OF = {"T": ("taxi",), "B": PUBLIC_TRANSPORT}
@@ -121,6 +123,10 @@ def failures(doc, itinerary, legs=None, pois=()):
         problem = _source_problem(n)
         if problem:
             out.append(P + f"note {i} ({n.get('q')}): {problem}")
+    for q in PACK:
+        if result.get(q) == "found" and not any(
+                n.get("q") == q and n.get("place") == "before" and n.get("weight") == "must" for n in notes):
+            out.append(P + f"answer {q} is found, so what to pack needs a must note at place before (the pre-trip checklist)")
     must = sum(1 for n in notes if n.get("weight") == "must")
     if must > MUST_CAP:
         out.append(P + f"{must} must notes, at most {MUST_CAP}: keep the ones that cost most or are illegal")

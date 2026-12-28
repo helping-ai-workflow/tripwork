@@ -307,3 +307,14 @@ def test_an_overnight_flight_home_leaves_the_last_days_taxi_at_home():
     assert taxis() == ["當地"]
     days[2]["rows"].append({"slot": "visit"})          # a flight between two places abroad
     assert taxis() == ["當地", "家"]
+
+
+def test_a_different_plug_has_to_reach_the_checklist():
+    """A traveller bought an adapter on the spot: the page knew about the plug, the checklist did not."""
+    trip = {"days": []}
+    plug = note("D6", title="帶英式三孔轉接頭", text="當地插座是三孔方腳，扁插插不進去。", place="before", claim="tip")
+    assert "D6" in L.QUESTIONS and any("D6" in f for f in L.failures(dict(local_notes(), answers=[]), trip))
+    assert L.failures(local_notes([plug]), trip) == []
+    assert [i["task"] for i in L.checklist_items(local_notes([plug]))] == ["帶英式三孔轉接頭"]
+    for wrong in (dict(plug, weight="nice"), dict(plug, place="general")):
+        assert any("D6" in f and "checklist" in f for f in L.failures(local_notes([wrong]), trip)), wrong

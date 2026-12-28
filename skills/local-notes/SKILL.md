@@ -52,6 +52,8 @@ amounts), `place` (`before` / `move` / `meal` / `stay` / `visit` / `general` —
   do not write it.
 - `tip`: anything else; one opened page to be `must`.
 - Two sources disagree on a number: write the range, cite both.
+- D6 (plug and voltage) `found` means something to pack: one `must` note at `before` naming the
+  adapter, so it reaches the pre-trip checklist. The gate refuses anything less.
 - At most **12 `must`** for the whole trip, chosen by money lost, then by what is illegal, then by
   what this trip is certain to meet. The rest is `nice`.
 - What T2 finds goes into the note's `extras[]` too (`kind`, `amount`, `currency`, `per`, `when`):
