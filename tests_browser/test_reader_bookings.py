@@ -128,14 +128,18 @@ def test_the_trip_card_text_stays_inside_the_card(browser, bookings_url, vp):
     pg.close()
 
 
-def test_the_move_label_sits_on_its_line(browser, bookings_url):
+# None: the machine's own system-ui (Inter in one sandbox, DejaVu Sans on CI). The label must sit
+# alike whatever it is -- on Inter it was 1.17 px off, on DejaVu Sans 0.01 (2026-12-29)
+@pytest.mark.parametrize("font", [None, "DejaVu Sans", "WenQuanYi Zen Hei"])
+def test_the_move_label_sits_on_its_line(browser, bookings_url, font):
     """A booked 移動列 (the user's pick M1): the 已訂 label is no taller than the line it sits
-    in (20.8 px) and centres on 「飛機 190 分」's ink -- WebKit within 1 px, Chromium within 2
-    (the board measured 0.05 / 1.8 px) -- the icon still sits on that ink, and the detail
+    in (20.8 px) and centres on 「飛機 190 分」's ink within 1 px (measured 0.01 / 0.56), the icon still sits on that ink, and the detail
     lines stay inside the row."""
     dpr = 3
     pg = browser.new_page(viewport=PHONE, device_scale_factor=dpr)
     pg.goto(bookings_url)
+    if font:
+        pg.add_style_tag(content=f":root{{--f-body:'{font}',sans-serif}}")
     _go(pg, "pg-d1")
     pg.evaluate("document.querySelector('section[data-pg=d1] .leg.lr').scrollIntoView({block:'center'})")
     pg.wait_for_timeout(300)
@@ -143,12 +147,9 @@ def test_the_move_label_sits_on_its_line(browser, bookings_url):
     b = pg.evaluate(ONE, "section[data-pg=d1] .leg.lr .lrh b")
     assert 16 <= pill[3] <= 20.8, (browser.engine, pill)
     ink = _ink_centre(pg, b, dpr)
-    tol = 1.0 if browser.engine == "webkit" else 2.0
-    assert abs(pill[1] + pill[3] / 2 - ink) <= tol, (browser.engine, ink, pill)
+    assert abs(pill[1] + pill[3] / 2 - ink) <= 1.0, (browser.engine, ink, pill)
     icon = pg.evaluate(ONE, "section[data-pg=d1] .leg.lr .lu")
-    # Chromium: 3.1.0's one-line row already drew the icon 2.39 px below the text's ink (WebKit
-    # 0.16); the new row must be no worse (measured 1.33 / -0.4). WebKit decides.
-    assert abs(_ink_centre(pg, icon, dpr, thr=170) - ink) <= (1.0 if browser.engine == "webkit" else 2.5), browser.engine
+    assert abs(_ink_centre(pg, icon, dpr, thr=170) - ink) <= 1.0, browser.engine       # 0.4 / 0.5
     row = pg.evaluate(ONE, "section[data-pg=d1] .leg.lr")
     lines = pg.evaluate("sel => [...document.querySelector(sel).querySelectorAll('.lrv')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })",
                         "section[data-pg=d1] .leg.lr")
