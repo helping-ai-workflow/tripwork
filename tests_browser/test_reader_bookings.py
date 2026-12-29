@@ -5,6 +5,7 @@ import io
 
 import pytest
 from conftest import DESKTOP, PHONE
+from pinned_font import pin_body_font
 
 RECT = "sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })"
 # a day page sits in a fixed box on the phone, where offsetParent is null: take the first with a size
@@ -132,9 +133,11 @@ def test_the_move_label_sits_on_its_line(browser, bookings_url):
     """A booked 移動列 (the user's pick M1): the 已訂 label is no taller than the line it sits
     in (20.8 px) and centres on 「飛機 190 分」's ink -- WebKit within 1 px, Chromium within 2
     (the board measured 0.05 / 1.8 px) -- the icon still sits on that ink, and the detail
-    lines stay inside the row."""
+    lines stay inside the row. The body font is pinned: the text's ink moves with the font's
+    metrics (WebKit, label to ink: 0.01 px on DejaVu Sans, 1.17 on Inter; 2026-12-29)."""
     dpr = 3
     pg = browser.new_page(viewport=PHONE, device_scale_factor=dpr)
+    pin_body_font(pg)
     pg.goto(bookings_url)
     _go(pg, "pg-d1")
     pg.evaluate("document.querySelector('section[data-pg=d1] .leg.lr').scrollIntoView({block:'center'})")

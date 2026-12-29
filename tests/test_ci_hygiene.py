@@ -125,3 +125,15 @@ def test_the_pixel_comparisons_pin_the_body_font():
         for c in calls:
             kw = {k.arg: k.value for k in c.keywords}
             assert isinstance(kw.get("pin_font"), ast.Constant) and kw["pin_font"].value is True, name
+
+
+def test_the_move_label_ink_check_pins_the_body_font():
+    """The same code measured 1.17 px where system-ui is Inter and 0.01 on CI (tolerance 1.0).
+    The pin must come before goto: the init script only reaches pages loaded after it."""
+    import ast
+    tree = ast.parse((ROOT / "tests_browser" / "test_reader_bookings.py").read_text(encoding="utf-8"))
+    fn = next(f for f in tree.body if getattr(f, "name", "") == "test_the_move_label_sits_on_its_line")
+    calls = [c for c in ast.walk(fn) if isinstance(c, ast.Call)]
+    pins = [c.lineno for c in calls if getattr(c.func, "id", None) == "pin_body_font"]
+    gotos = [c.lineno for c in calls if getattr(c.func, "attr", None) == "goto"]
+    assert pins and gotos and max(pins) < min(gotos), (pins, gotos)

@@ -22,6 +22,7 @@ import math
 
 import pytest
 from PIL import Image, ImageChops
+from pinned_font import pin_body_font
 from waits import rest, until
 
 PHONE = {"width": 390, "height": 844}
@@ -54,19 +55,6 @@ def _fold(pg, day):
     return pg.evaluate(f"document.querySelector('section[data-pg={day}] .pcal .mini').offsetHeight")
 
 
-# The body font the pixel comparisons pin. --f-body starts with system-ui, which each machine
-# resolves itself (Inter in one sandbox, DejaVu Sans on CI's ubuntu-24.04): the font sets
-# how tall the day's list is, so where 'deep' comes to rest, so the sub-pixel phase the two
-# builds' antialiased edges are drawn at. On system-ui the 360 'deep' state measured max 17
-# in one place and 28 on CI with the same code (2026-11-19, 8 red runs). Both fonts here
-# come with Playwright's install-deps (fonts-dejavu-core, fonts-wqy-zenhei). The reader's
-# own font stack is unchanged; only these comparisons pin it.
-PINNED_FONT = '"DejaVu Sans","WenQuanYi Zen Hei",sans-serif'
-_PIN_FONT_JS = ("new MutationObserver((m,o)=>{if(!document.head)return;const s=document.createElement('style');"
-                f"s.textContent=':root{{--f-body:{PINNED_FONT} !important}}';"
-                "document.head.appendChild(s);o.disconnect()}).observe(document,{childList:true,subtree:true})")
-
-
 def _new(browser, viewport, url, dpr=2, touch=False, errors=None, pin_font=False):
     """A fresh context and page at url. With `errors` (a list), page errors are collected
     into it from before the page loads: PUBLISH_JS restructures the DOM at load, and a
@@ -77,7 +65,7 @@ def _new(browser, viewport, url, dpr=2, touch=False, errors=None, pin_font=False
         kw.update(has_touch=True, is_mobile=True)
     ctx = browser.new_context(**kw)
     if pin_font:
-        ctx.add_init_script(_PIN_FONT_JS)
+        pin_body_font(ctx)
     pg = ctx.new_page()
     if errors is not None:
         pg.on("pageerror", lambda e: errors.append(str(e)))
