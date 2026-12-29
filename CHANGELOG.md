@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.3.1 — the 已訂 label sits on its line whatever the system font
+
+### Fixed
+
+- **A booked move's 已訂 / 未訂 label and its icon** centre on 「飛機 190 分」 on every machine. The
+  line's height followed the system font, so the label was 0.01 px off on one machine and 1.17 px on
+  another; the bundled face alone sets it now, within 1 px in both engines.
+
+Tests: 2543 passed with the corpus and a consumer workspace present; the label's test runs on three
+system fonts in both engines, each within 1 px.
+
 ## 3.3.0 — 當地須知: what a traveller only finds out on the spot
 
 ### Added

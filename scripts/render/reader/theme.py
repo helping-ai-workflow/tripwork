@@ -147,6 +147,8 @@ label,summary,a.hd,a.chip,.mnav a,.vsum{{-webkit-touch-callout:none}}.list{{posi
 .ltx b{{color:var(--ink)}}.lkm{{font-size:12px;color:var(--mut)}}
 .leg.lr{{align-items:flex-start}}.lrb{{flex:1 1 auto;min-width:0;display:grid;gap:1px}}
 .lrh{{display:flex;align-items:center;gap:6px;min-height:20.8px}}
+/* the bundled face alone sets the line, so the 已訂 label sits alike whatever the system font */
+.lrh .ltx{{font-family:var(--f-round);position:relative;top:-1px}}.lrh .ltx>*{{font-family:var(--f-body);line-height:0}}
 .lrk{{flex:none;font:700 11px/15px var(--f-round);padding:0 6px;border-radius:999px;border:1px solid}}
 .lrk-booked{{background:var(--ink);color:var(--card);border-color:var(--ink)}}.lrk-todo{{background:none;color:var(--plan);border-color:currentColor}}
 .lrv{{color:var(--ink);font-size:13px;line-height:1.6;overflow-wrap:anywhere}}.lrv+.lrv{{font-weight:700}}
